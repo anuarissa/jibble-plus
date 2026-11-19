@@ -39,7 +39,7 @@ function rangoDeSemana(weekKey) {
   return `${format(lun, 'd')}–${format(dom, 'd MMM')}`
 }
 import { formatBs, formatHoras, formatFecha, formatFechaCorta, formatMesAno, formatDiaLargo } from '../utils/format'
-import { exportCSV, exportExcelMultiSheet } from '../utils/export'
+import { exportCSV, exportExcelMultiSheet, resaltarPorEstado } from '../utils/export'
 
 const MODOS = [
   { id: 'dia', label: 'Día', icon: Calendar },
@@ -284,7 +284,7 @@ export default function ResumenSueldos({ cfg }) {
       .sort((a, b) => String(a.Fecha).localeCompare(String(b.Fecha)) || String(a.Empleado).localeCompare(String(b.Empleado)))
     return [
       { name: 'RESUMEN', columns: exportColumns, rows: [cabecera, ...resumen.filas], sectionMarkerCol: 'fullName', sectionMarkerPrefix: '—' },
-      { name: 'DÍA A DÍA', columns: EXPORT_COLUMNS_ASISTENCIA, rows: diaADia },
+      { name: 'DÍA A DÍA', columns: EXPORT_COLUMNS_ASISTENCIA, rows: diaADia, rowHighlight: resaltarPorEstado },
     ]
   }
   const fileBase = `sueldos_${nombreLocal.replace(/[^a-z0-9]+/gi, '_')}_${format(ini, 'dd-MM-yyyy')}_${format(fin, 'dd-MM-yyyy')}${fuenteEfectiva === 'bio' ? '_BIOMETRICO' : ''}`

@@ -98,7 +98,13 @@ const estiloCab = { font: { bold: true, color: { rgb: 'FFFFFF' } }, fill: { fgCo
 const estiloTitulo = { font: { bold: true, sz: 14, color: { rgb: AZUL } } }
 const estiloAviso = { font: { bold: true, color: { rgb: '9C2A00' } }, alignment: { wrapText: true, vertical: 'top' } }
 
-function hoja(filas, { cabecera, anchos, desdeFila = 0 }) {
+// Colores de fila (misma paleta que las revisiones de planillas): amarillo = revisar, gris = sin marcas
+const AMARILLO = 'FEF9C3', GRIS = 'F3F4F6'
+const BORDE = { style: 'thin', color: { rgb: 'E5E7EB' } }
+
+// filas: aoa · desdeFila: fila (0-based) del encabezado · hastaFila: última fila de datos (incluida)
+// fondo(fila, i): color RGB de la fila de datos o null. Siempre lleva filtro sobre la tabla.
+function hoja(filas, { cabecera, anchos, desdeFila = 0, hastaFila = filas.length - 1, fondo = null }) {
   const ws = XLSX.utils.aoa_to_sheet(filas)
   ws['!cols'] = anchos.map(wch => ({ wch }))
   const r = desdeFila
@@ -106,10 +112,23 @@ function hoja(filas, { cabecera, anchos, desdeFila = 0 }) {
     const ref = XLSX.utils.encode_cell({ r, c })
     if (ws[ref]) ws[ref].s = estiloCab
   })
+  if (fondo) {
+    for (let rr = r + 1; rr <= hastaFila; rr++) {
+      const color = fondo(filas[rr], rr - r - 1)
+      if (!color) continue
+      for (let c = 0; c < cabecera.length; c++) {
+        const ref = XLSX.utils.encode_cell({ r: rr, c })
+        ws[ref] ||= { t: 's', v: '' }
+        ws[ref].s = { fill: { patternType: 'solid', fgColor: { rgb: color } }, border: { top: BORDE, bottom: BORDE, left: BORDE, right: BORDE } }
+      }
+    }
+  }
+  if (hastaFila > r) ws['!autofilter'] = { ref: `A${r + 1}:${XLSX.utils.encode_col(cabecera.length - 1)}${hastaFila + 1}` }
   ws['!freeze'] = { xSplit: 0, ySplit: r + 1 }
   ws['!views'] = [{ state: 'frozen', ySplit: r + 1 }]
   return ws
 }
+const REVISAR_DIA = /Sin salida|Salida sin entrada|Salida automática|Marca agregada a mano/
 
 const h2 = n => Math.round(n * 100) / 100
 
@@ -253,10 +272,15 @@ function armarExcel(local, mesStr, r) {
     const ds = [...x.dias].sort()
     resFilas.push([p, ds.length, ds[0] || '', ds.at(-1) || '', h2(x.horas), x.sinSalida, [...x.fuentes].join(', ') || 'Sin marcas'])
   }
+  const ultimaPersona = resFilas.length - 1
   resFilas.push([], ['Horas marcadas = salida − entrada de cada tramo con las dos marcas. Los días sin salida no suman horas.'],
+    ['Colores (en las 3 hojas): amarillo = sin salida, salida sin entrada, salida automática o marca agregada a mano · gris = sin marcas en el mes. Cada tabla tiene filtro (flechas del encabezado).'],
     [`Generado el ${new Date().toLocaleString('es-BO', { timeZone: 'America/La_Paz' })}`])
 
-  const wsRes = hoja(resFilas, { cabecera: Array(7).fill(0), anchos: [26, 15, 12, 12, 15, 15, 26], desdeFila: filaCab })
+  const wsRes = hoja(resFilas, {
+    cabecera: Array(7).fill(0), anchos: [26, 15, 12, 12, 15, 15, 26], desdeFila: filaCab, hastaFila: ultimaPersona,
+    fondo: f => f[1] === 0 ? GRIS : f[5] > 0 ? AMARILLO : null,
+  })
   wsRes.A1.s = estiloTitulo
   for (let i = 0; i < cobertura.length; i++) {
     const ref = XLSX.utils.encode_cell({ r: 4 + i, c: 0 })
@@ -281,13 +305,14 @@ function armarExcel(local, mesStr, r) {
     filasDia.push(fila)
   }
   if (!r.dias.length) filasDia.push(['—', '', 'Sin marcas en el mes'])
-  const wsDia = hoja(filasDia, { cabecera: cabDia, anchos: [11, 10, 24, 18, ...Array(maxTramos * 2).fill(13), 8, 40] })
+  // El encabezado queda en la fila 1: la revisión de sueldos de SOS lee esta hoja con sheet_to_json
+  const wsDia = hoja(filasDia, { cabecera: cabDia, anchos: [11, 10, 24, 18, ...Array(maxTramos * 2).fill(13), 8, 40], fondo: f => REVISAR_DIA.test(String(f.at(-1) ?? '')) ? AMARILLO : null })
 
   // --- Marcas crudas ---
   const cabM = ['Fecha', 'Hora', 'Persona', 'Tipo', 'Fuente', 'Manual / automática', 'Nota', 'Día asignado']
   const filasM = [cabM, ...r.marcasFilas]
   if (!r.marcasFilas.length) filasM.push(['—', '', 'Sin marcas en el mes'])
-  const wsM = hoja(filasM, { cabecera: cabM, anchos: [11, 7, 24, 9, 22, 18, 30, 12] })
+  const wsM = hoja(filasM, { cabecera: cabM, anchos: [11, 7, 24, 9, 22, 18, 30, 12], fondo: f => f[5] ? AMARILLO : null })
 
   const wb = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(wb, wsRes, 'RESUMEN')

@@ -9,7 +9,7 @@ import { tablaSemanal, tardanzasConCondonacion, attendanceEnRango, groupByPerson
 import { TARIFA_MULTA_LABEL } from '../../utils/liquidacion-empleado'
 import { planillaLocal } from '../../utils/payroll'
 import { formatHora, formatHoras, formatBs, formatFecha } from '../../utils/format'
-import { exportExcelMultiSheet } from '../../utils/export'
+import { exportExcelMultiSheet, resaltarPorEstado } from '../../utils/export'
 
 const DAY_LABELS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
 
@@ -162,7 +162,7 @@ export function EmployeeReportModal({ empleados, attendance, schedules, cfg, gro
           { label: 'Estado', accessor: 'Estado', width: 24 },
         ],
         rows: detalleRows,
-        rowHighlight: (row) => row?.Estado === 'No fichó',
+        rowHighlight: resaltarPorEstado,
       },
       {
         name: 'TARDANZAS',

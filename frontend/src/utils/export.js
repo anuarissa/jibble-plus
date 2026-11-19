@@ -66,6 +66,35 @@ const MISSED_STYLE = {
   },
 }
 
+// Colores de fila por tipo (misma paleta que las revisiones de planillas): la fila entera según lo
+// que pasó ese día. 'falta' sigue siendo el MISSED_STYLE rojo de siempre.
+const filaPintada = (bg, color = COLOR.text) => ({
+  fill: { patternType: 'solid', fgColor: { rgb: bg } },
+  font: { color: { rgb: color }, sz: 11, name: 'Calibri' },
+  alignment: { vertical: 'center' },
+  border: BODY_BORDER,
+})
+const FILA_STYLE = {
+  falta: MISSED_STYLE,                       // no vino / no fichó
+  tarde: filaPintada('FFEDD5'),              // llegó tarde
+  revisar: filaPintada('FEF9C3'),            // no cuadra / hay que revisar (sin salida, vino en su libre…)
+  libre: filaPintada('F3F4F6', COLOR.textMuted), // día libre / sin horario
+}
+
+// Tipo de fila según el Estado de una fila de asistencia (celdaToRow en stats.js o el detalle
+// semanal de EmployeeReportModal). Para usar como rowHighlight.
+export function resaltarPorEstado(row) {
+  const e = String(row?.Estado ?? '')
+  if (e === 'No fichó') return 'falta'
+  if (e.startsWith('Tarde')) return 'tarde'
+  if (e.startsWith('Sin salida') || e === 'Vino en día libre' || /^Salió \d+min antes/.test(e)) return 'revisar'
+  if (e === 'Día libre' || e === 'Sin horario cargado') return 'libre'
+  return null
+}
+
+// Tipo de fila de la hoja TARDANZAS (todas son llegadas tarde; las condonadas van en gris)
+export const resaltarTardanza = row => row?.Estado === 'CONDONADA' ? 'libre' : row?.Estado === 'Activa' ? 'tarde' : null
+
 // columns: [{ label, accessor, width?, numFmt?, bold? }]
 //   width: ancho explícito en caracteres. Si no se pasa, se autocalcula.
 //   numFmt: formato numérico XLSX (ej "0.00", '"Bs" #,##0.00', '0').
@@ -76,8 +105,9 @@ const MISSED_STYLE = {
 //   sectionMarkerCol: nombre de columna donde buscar marcadores de sección (ej "Campo").
 //   sectionMarkerPrefix: si una celda en esa columna empieza con este string (ej "—"),
 //     toda la fila se estiliza como SECTION_STYLE (negrita + fondo gris).
-//   rowHighlight: (row, rowIndex) => boolean. Si retorna true, todas las celdas de
-//     esa fila reciben MISSED_STYLE (rojo) — útil para marcar faltas/no fichó.
+//   rowHighlight: (row, rowIndex) => true | 'falta' | 'tarde' | 'revisar' | 'libre' | null.
+//     true o 'falta' = MISSED_STYLE (rojo, faltas/no fichó); los otros tipos pintan la fila
+//     con FILA_STYLE. Ver resaltarPorEstado / resaltarTardanza.
 function buildSheet(columns, rows, opts = {}) {
   const { autoFilter = true, zebra = true, sectionMarkerCol = null, sectionMarkerPrefix = null, rowHighlight = null } = opts
 
@@ -124,8 +154,10 @@ function buildSheet(columns, rows, opts = {}) {
       isSection = typeof v === 'string' && v.trim().startsWith(sectionMarkerPrefix)
     }
 
-    // ¿Esta fila debe destacarse como falta/no fichó?
-    const isMissed = !isSection && rowHighlight && !!rowHighlight(rows[r - 1], r - 1)
+    // ¿Esta fila va pintada? (true = falta, por compatibilidad con los rowHighlight viejos)
+    let tipoFila = !isSection && rowHighlight ? rowHighlight(rows[r - 1], r - 1) : null
+    if (tipoFila === true) tipoFila = 'falta'
+    const filaStyle = FILA_STYLE[tipoFila] || null
 
     for (let c = 0; c < columns.length; c++) {
       const addr = XLSX.utils.encode_cell({ r, c })
@@ -148,12 +180,12 @@ function buildSheet(columns, rows, opts = {}) {
         }
       }
 
-      // Construir style — MISSED tiene prioridad sobre section/zebra
+      // Construir style — la fila pintada tiene prioridad sobre section/zebra
       let style
-      if (isMissed) {
+      if (filaStyle) {
         style = {
-          ...MISSED_STYLE,
-          alignment: { ...MISSED_STYLE.alignment, horizontal: isNumeric ? 'right' : 'left' },
+          ...filaStyle,
+          alignment: { ...filaStyle.alignment, horizontal: isNumeric ? 'right' : 'left' },
         }
       } else if (isSection) {
         style = { ...SECTION_STYLE, border: BODY_BORDER }

@@ -8,7 +8,7 @@ import { tablaMensual, tablaSemanal, tardanzasConCondonacion, attendanceEnRango,
 import { planillaLocal, MODELO_MENSUAL_DEFAULT } from './payroll'
 import { resumenSueldos } from './resumen-sueldos'
 import { formatHora, formatMesAno } from './format'
-import { exportExcelMultiSheet } from './export'
+import { exportExcelMultiSheet, resaltarPorEstado, resaltarTardanza } from './export'
 
 export function descargarReporteMensual({
   empleados, attendance, schedules, condonaciones, turnos, personOverrides,
@@ -278,7 +278,8 @@ export function descargarReporteMensual({
       name: 'ASISTENCIA',
       columns: EXPORT_COLUMNS_ASISTENCIA,
       rows: asistenciaRows,
-      rowHighlight: (row) => row?.Estado === 'No fichó',
+      // rojo = no fichó · naranja = tarde · amarillo = sin salida / vino en libre / salió antes · gris = libre
+      rowHighlight: resaltarPorEstado,
     },
     {
       name: 'TARDANZAS',
@@ -294,6 +295,7 @@ export function descargarReporteMensual({
         { label: 'Motivo condonación', accessor: 'Motivo condonación', width: 30 },
       ],
       rows: tardanzasRows,
+      rowHighlight: resaltarTardanza,
     },
     {
       name: 'PLANILLA',
