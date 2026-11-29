@@ -198,7 +198,7 @@ export const ALIAS_TURNOS_FIJOS = {
   [GROUP_IDS.SBARRO_HUPER]: {
     daniela: 'IGNORAR',                                      // gerente (filas 00:00)
     giussep: '0fd05836-c25d-4fc9-ad3d-97bb14524a06',         // Giuseppe Argento (typo de 3 letras, fuera del alcance del matcher)
-    andy: 'IGNORAR',                                         // apoyo EXTRA, no registrado en Jibble
+    andy: 'c559a3e1-6949-4e76-aa1b-6fed93b6a9e8',            // ANDY: EXTRA PM, ficha del kiosco desde el 29-nov-2026 (antes IGNORAR: no estaba en Jibble)
     nuevo: 'IGNORAR',                                        // fila placeholder del gerente
     // Gente de Huper que solo existe en el aparato (ver ALIAS_BIO_FIJOS): el
     // cuaderno los escribe distinto que el reloj y "ANGHELO" empataba entre
@@ -387,6 +387,9 @@ export const FECHAS_ALTA = {
   // JOSÉ CAYO entró el 9-nov-2026, mismo caso que Efraín: el kiosco ya estaba
   // andando, así que su primer día medible es el día que se lo dio de alta.
   '343023b5-b3dd-4760-95da-b138b3c4a457': '2026-11-09',
+  // ANDY (Huper, EXTRA PM) entró al kiosco el 29-nov-2026 (Anuar): ya figuraba en el
+  // cuaderno, pero sin ficha no tenía cómo marcar. Lo anterior se paga aparte.
+  'c559a3e1-6949-4e76-aa1b-6fed93b6a9e8': '2026-11-29',
   // ALEJANDRO MARKETING (SOS POLLO) entró el 15-nov-2026 con el kiosco ya andando.
   'bd875236-acb3-4f8f-8f68-8821accb115d': '2026-11-15',
 }
