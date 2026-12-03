@@ -126,6 +126,9 @@ export const EMPLOYEE_OVERRIDES = {
   'd7201535-41cc-4c21-8281-3b38b321558a': { nombre: 'Lorena', groupId: GROUP_IDS.SOS_POLLO },             // PIN 2295
   '66f3f810-4e1a-444f-981b-53be5311e78c': { nombre: 'Henry', groupId: GROUP_IDS.SOS_POLLO },              // PIN 8163
   'bd875236-acb3-4f8f-8f68-8821accb115d': { nombre: 'Alejandro Marketing', groupId: GROUP_IDS.SOS_POLLO }, // PIN 9796 (alta 15-nov-2026, va al local a cumplir horas)
+  '4bfe9cdc-716e-4426-976e-8644c18fa3d0': { nombre: 'Elisa', groupId: GROUP_IDS.SOS_POLLO },              // PIN 2984 (alta 3-dic-2026)
+  '3edad202-a702-4ad0-893e-f4a81fa34c50': { nombre: 'Nicol', groupId: GROUP_IDS.SOS_POLLO },              // PIN 7073 (alta 3-dic-2026; no es Nicolas Bernardo)
+  'f12c1b88-c36c-45b6-8d6c-81a3652a66e2': { nombre: 'Andrés', groupId: GROUP_IDS.SOS_POLLO },             // PIN 4572 (alta 3-dic-2026)
 }
 
 // Default schedule (para empleados full-time sin override).
@@ -351,6 +354,10 @@ export const FECHAS_BAJA = {
   // caerían Bs 110 de falta por cada día posterior a su salida.
   '46d4b11d-3837-45ed-9d1c-5cd3070b3fd5': '2026-09-20', // Alondra Sbarro — dejó la América y se fue al Huper
   'bio:c861e236-e39c-4fd1-9491-eee531249db6:51': '2026-09-21', // ANGEL en Huper — se fue a la América
+  // HENRY (SOS POLLO, eventual) no marcó nunca en el kiosco (0 marcas desde el 22-oct).
+  // Anuar lo saca el 3-dic-2026: sale del kiosco y no entra a la planilla desde diciembre.
+  // Su ficha de Jibble se conserva (octubre y noviembre quedan como estaban).
+  '66f3f810-4e1a-444f-981b-53be5311e78c': '2026-11-30',
 }
 
 // Ingresos: primer día trabajado. Los días ANTERIORES no cuentan (ni como falta
@@ -392,6 +399,11 @@ export const FECHAS_ALTA = {
   'c559a3e1-6949-4e76-aa1b-6fed93b6a9e8': '2026-11-29',
   // ALEJANDRO MARKETING (SOS POLLO) entró el 15-nov-2026 con el kiosco ya andando.
   'bd875236-acb3-4f8f-8f68-8821accb115d': '2026-11-15',
+  // ELISA, NICOL y ANDRÉS (SOS POLLO) entraron al kiosco el 3-dic-2026 (Anuar).
+  // Si trabajaron antes de esa fecha, se paga aparte, como con Andy.
+  '4bfe9cdc-716e-4426-976e-8644c18fa3d0': '2026-12-03', // ELISA
+  '3edad202-a702-4ad0-893e-f4a81fa34c50': '2026-12-03', // NICOL
+  'f12c1b88-c36c-45b6-8d6c-81a3652a66e2': '2026-12-03', // ANDRÉS
 }
 
 export const fechaBaja = personId => FECHAS_BAJA[personId] || null
