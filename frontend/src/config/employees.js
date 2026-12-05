@@ -129,6 +129,12 @@ export const EMPLOYEE_OVERRIDES = {
   '4bfe9cdc-716e-4426-976e-8644c18fa3d0': { nombre: 'Elisa', groupId: GROUP_IDS.SOS_POLLO },              // PIN 2984 (alta 3-dic-2026)
   '3edad202-a702-4ad0-893e-f4a81fa34c50': { nombre: 'Nicol', groupId: GROUP_IDS.SOS_POLLO },              // PIN 7073 (alta 3-dic-2026; no es Nicolas Bernardo)
   'f12c1b88-c36c-45b6-8d6c-81a3652a66e2': { nombre: 'Andrés', groupId: GROUP_IDS.SOS_POLLO },             // PIN 4572 (alta 3-dic-2026)
+  // Horario sin gerente desde el lunes 7-dic-2026 (Anuar, 5-dic): fichas nuevas en la cuenta Principal, con los ajustes de Carla.
+  // Alicia es la del Huper (Alicia Barbolín, que tiene otra ficha en esa cuenta), Kathy la de Tuesday y Antonio el de la América.
+  '2653131f-d495-4328-ae0f-863ed67679d6': { nombre: 'Alicia', groupId: GROUP_IDS.SOS_POLLO },             // PIN 4058 (alta 5-dic-2026, cajera PM)
+  '9cdf9958-308c-46fd-8ece-b62261bc1ada': { nombre: 'Kathy', groupId: GROUP_IDS.SOS_POLLO },              // PIN 2655 (alta 5-dic-2026, mesera PM)
+  'c94a458b-7dd6-4df4-8a0b-77482ea891d5': { nombre: 'Antonio', groupId: GROUP_IDS.SOS_POLLO },            // PIN 5787 (alta 5-dic-2026, cocina PM 1)
+  '8185006e-bc02-427d-a320-2ce3d721fa87': { nombre: 'Ezequiel', groupId: GROUP_IDS.SOS_POLLO },           // PIN 9719 (alta 5-dic-2026, cocina AM 2)
 }
 
 // Default schedule (para empleados full-time sin override).
@@ -229,6 +235,12 @@ export const ALIAS_TURNOS_FIJOS = {
     // día y no entra a la planilla (decisión de Anuar, 21-ago-2026).
     'x/despacho': 'IGNORAR',
     'x/mesas': 'IGNORAR',
+    // Desde el 7-dic-2026 (cuaderno «sin gerente»): Alicia, Kathy y Antonio también existen en otros locales (Huper,
+    // Tuesday y la América) y el aparato viejo de SOS tiene nombres sueltos: el alias fija sus fichas de SOS.
+    alicia: '2653131f-d495-4328-ae0f-863ed67679d6',
+    kathy: '9cdf9958-308c-46fd-8ece-b62261bc1ada',
+    antonio: 'c94a458b-7dd6-4df4-8a0b-77482ea891d5',
+    ezequiel: '8185006e-bc02-427d-a320-2ce3d721fa87',
   },
   // TUESDAY: local solo-biométrico. El gerente escribe los nombres a su manera (y
   // hasta mete dos personas en una fila), así que estos alias son los que evitan
@@ -358,6 +370,14 @@ export const FECHAS_BAJA = {
   // Anuar lo saca el 3-dic-2026: sale del kiosco y no entra a la planilla desde diciembre.
   // Su ficha de Jibble se conserva (octubre y noviembre quedan como estaban).
   '66f3f810-4e1a-444f-981b-53be5311e78c': '2026-11-30',
+  // SOS POLLO: desde el lunes 7-dic-2026 rige el horario sin gerente con 8 personas (Anuar, 5-dic). Se van seis; su
+  // último día es el domingo 6. Se sacan del kiosco el lunes; sus fichas de Jibble se conservan.
+  '7f291d7b-08a0-45b9-86bd-bbf6758acfc3': '2026-12-06', // ITAI
+  '0b72580f-5905-4a1b-8a56-ce355ab5ef2c': '2026-12-06', // WENDY
+  'beca728d-ba8e-44f0-9b12-e9ff290f4248': '2026-12-06', // YEICO
+  '3edad202-a702-4ad0-893e-f4a81fa34c50': '2026-12-06', // NICOL
+  'f12c1b88-c36c-45b6-8d6c-81a3652a66e2': '2026-12-06', // ANDRÉS
+  'bd875236-acb3-4f8f-8f68-8821accb115d': '2026-12-06', // ALEJANDRO MARKETING
 }
 
 // Ingresos: primer día trabajado. Los días ANTERIORES no cuentan (ni como falta
@@ -404,6 +424,11 @@ export const FECHAS_ALTA = {
   '4bfe9cdc-716e-4426-976e-8644c18fa3d0': '2026-12-03', // ELISA
   '3edad202-a702-4ad0-893e-f4a81fa34c50': '2026-12-03', // NICOL
   'f12c1b88-c36c-45b6-8d6c-81a3652a66e2': '2026-12-03', // ANDRÉS
+  // ALICIA, KATHY, ANTONIO y EZEQUIEL (SOS POLLO): fichas creadas el 5-dic-2026 para el horario del lunes 7.
+  '2653131f-d495-4328-ae0f-863ed67679d6': '2026-12-05', // ALICIA
+  '9cdf9958-308c-46fd-8ece-b62261bc1ada': '2026-12-05', // KATHY
+  'c94a458b-7dd6-4df4-8a0b-77482ea891d5': '2026-12-05', // ANTONIO
+  '8185006e-bc02-427d-a320-2ce3d721fa87': '2026-12-05', // EZEQUIEL
 }
 
 export const fechaBaja = personId => FECHAS_BAJA[personId] || null
