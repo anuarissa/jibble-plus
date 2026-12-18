@@ -229,12 +229,24 @@ export const ALIAS_TURNOS_FIJOS = {
     // cobra las horas que marca y no se le cuentan faltas por días que nadie
     // esperaba que viniera. Si pasa a turno fijo, apuntarlo a su id del aparato.
     matias: 'IGNORAR',
+    // Noviembre 2026: ANTONIO y JOSE solo existen en el aparato (huellas 4 y 5; ver ALIAS_BIO_FIJOS). Sin esto
+    // la app no les aplicaba horario. NUEVO (semana del 16 y la copia de arriba de la del 23) no es nadie fijo.
+    antonio: 'bio:3ab9e1ac-b61b-462e-9322-b5575e710fac:4',
+    jose: 'bio:3ab9e1ac-b61b-462e-9322-b5575e710fac:5',
+    nuevo: 'IGNORAR',
+    // "ANTONY" del cuaderno = Anthony Inturias. Con Antonio (aparato) en la lista, el matcher lo daba por ambiguo
+    // (Levenshtein ≤ 2 con los dos) y Anthony se quedaba sin horario.
+    antony: '84130dab-0854-42d1-8855-2e7979f4dad5',
   },
   [GROUP_IDS.SOS_POLLO]: {
     // Puestos SIN persona fija en el cuaderno del gerente: esa gente se paga al
     // día y no entra a la planilla (decisión de Anuar, 21-ago-2026).
     'x/despacho': 'IGNORAR',
     'x/mesas': 'IGNORAR',
+    // En el horario de Carla (oct y nov-2026) Itai figura como "WILKER /DESPACHO".
+    'wilker /despacho': '7f291d7b-08a0-45b9-86bd-bbf6758acfc3',
+    'wilker/despacho': '7f291d7b-08a0-45b9-86bd-bbf6758acfc3',
+    wilker: '7f291d7b-08a0-45b9-86bd-bbf6758acfc3',
     // Desde el 7-dic-2026 (cuaderno «sin gerente»): Alicia, Kathy y Antonio también existen en otros locales (Huper,
     // Tuesday y la América) y el aparato viejo de SOS tiene nombres sueltos: el alias fija sus fichas de SOS.
     alicia: '2653131f-d495-4328-ae0f-863ed67679d6',
@@ -346,6 +358,8 @@ export const ALIAS_BIO_FIJOS = {
     'id:40': 'CREAR',   // LUCIANA — solo existe en el aparato (decisión de Anuar 19-ago-2026)
     'id:3': 'CREAR',    // ANGEL — el mismo que trabajaba en Huper: se vino el 22 sep 2026
     'id:2': 'CREAR',    // MATIAS — por fin tiene huella; trabajó 4 días de sep (Anuar, 11-oct)
+    'id:4': 'CREAR',    // ANTONIO — trabajó en la América en nov-2026; desde el 7-dic está en SOS (otra ficha)
+    'id:5': 'CREAR',    // JOSE — entró en nov-2026 (en el cuaderno, desde la semana del 23)
   },
 }
 
@@ -378,6 +392,8 @@ export const FECHAS_BAJA = {
   '3edad202-a702-4ad0-893e-f4a81fa34c50': '2026-12-06', // NICOL
   'f12c1b88-c36c-45b6-8d6c-81a3652a66e2': '2026-12-06', // ANDRÉS
   'bd875236-acb3-4f8f-8f68-8821accb115d': '2026-12-06', // ALEJANDRO MARKETING
+  // ANTONIO en la América (aparato id 4): desde el lunes 7-dic-2026 trabaja en SOS (Anuar, 5-dic).
+  'bio:3ab9e1ac-b61b-462e-9322-b5575e710fac:4': '2026-12-06',
 }
 
 // Ingresos: primer día trabajado. Los días ANTERIORES no cuentan (ni como falta

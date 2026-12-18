@@ -25,10 +25,12 @@ const G = GROUP_IDS.SBARRO_AMERICA
 // porque el alias fijo compartido (ALIAS_TURNOS_FIJOS) apunta a ese id; el resto
 // son etiquetas — lo que se prueba es el matcher de nombres.
 const ROJAS = '93a65596-276e-4b8b-93bd-56d0017621ca'
+// Anthony también lleva su uuid real: el alias fijo "antony" apunta a él (desde nov-2026, con Antonio en la lista).
+const ANTHONY = '84130dab-0854-42d1-8855-2e7979f4dad5'
 const EMP = [
   { id: 'axel', fullName: 'Axel Acosta' },
   { id: 'alex', fullName: 'Alex Villegas' },
-  { id: 'anthony', fullName: 'Anthony Inturias' },
+  { id: ANTHONY, fullName: 'Anthony Inturias' },
   { id: ROJAS, fullName: 'Fabiola Rojas' },
   { id: 'carolina', fullName: 'Carolina Villalobos Apaza' },
   { id: 'gabriel', fullName: 'Gabriel Carvajal' },
@@ -43,6 +45,9 @@ const EMP = [
   { id: personaSinteticaId(GROUP_IDS.SBARRO_AMERICA, 3), fullName: 'Angel', synthetic: true },
   { id: personaSinteticaId(GROUP_IDS.SBARRO_AMERICA, 2), fullName: 'Matias', synthetic: true },
   { id: personaSinteticaId(GROUP_IDS.SBARRO_AMERICA, 40), fullName: 'Luciana', synthetic: true },
+  // Noviembre 2026: ANTONIO y JOSE (aparato 4 y 5) también son 'CREAR'.
+  { id: personaSinteticaId(GROUP_IDS.SBARRO_AMERICA, 4), fullName: 'Antonio', synthetic: true },
+  { id: personaSinteticaId(GROUP_IDS.SBARRO_AMERICA, 5), fullName: 'Jose', synthetic: true },
 ]
 // Los mismos alias fijos que usan la web y el CLI (fuente única).
 const ALIASES_TURNOS = ALIAS_TURNOS_FIJOS[G]
@@ -89,7 +94,7 @@ export async function correr() {
       total.warnings.filter(w => /Falta salida/.test(w)).slice(0, 3).join(' | '))
 
     // Celdas combinadas: el bloque PM va sin nombre (viene del merge de arriba).
-    const diasAnthony = [1, 2, 3, 4, 5, 6, 7].map(d => dia('2026-W33', 'anthony', d))
+    const diasAnthony = [1, 2, 3, 4, 5, 6, 7].map(d => dia('2026-W33', ANTHONY, d))
     console.log('  · Anthony W33:', diasAnthony.map((t, i) => `${['L', 'M', 'X', 'J', 'V', 'S', 'D'][i]}=${t || '—'}`).join(' '))
     check('Anthony conserva sus turnos PM (bloque de celda combinada)',
       diasAnthony.filter(t => /1[6-9]:|2[0-3]:/.test(t)).length >= 2, diasAnthony.join(' | '))

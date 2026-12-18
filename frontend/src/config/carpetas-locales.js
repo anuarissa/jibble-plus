@@ -4,26 +4,18 @@
 
 import { GROUP_IDS } from './employees'
 
+// Desde el 22-oct-2026 cada local tiene su carpeta ASISTENCIA (misma estructura
+// que scripts/carpetas.mjs); las carpetas viejas ya no existen.
+const porLocal = carpeta => ({
+  horarios: `OneDrive\\${carpeta}\\ASISTENCIA\\1 HORARIOS DEL GERENTE`,
+  biometrico: `OneDrive\\${carpeta}\\ASISTENCIA\\2 BIOMETRICO`,
+})
+
 export const RUTAS_SUGERIDAS = {
-  [GROUP_IDS.TUESDAY]: {
-    horarios: 'OneDrive\\TUESDAY AMERICA\\CUADERNOS DE GERENTES\\CUADERNOS GERENTES',
-    biometrico: 'OneDrive\\Anuar\\Tuesday\\SUELDOS\\SUELDOS 2026',
-  },
-  [GROUP_IDS.SBARRO_HUPER]: {
-    horarios: 'OneDrive\\SBARRO HUPERMALL\\1- CUADERNOS\\5- CUADERNOS DE GERENTES\\2026 CUADERNO GERENTES',
-    biometrico: 'JIBBLE APP ASISTENCIA\\DATOS LOCALES\\SBARRO HUPER\\BIOMETRICO',
-  },
-  [GROUP_IDS.SBARRO_AMERICA]: {
-    horarios: 'OneDrive\\SBARRO AMERICA\\CUADERNOS DE GERENTES SA\\PLANILLA SUPERVISORES SA\\2026\\HORARIOS 2026',
-    // Carpeta real donde Anuar guarda los exports (una subcarpeta por mes; el
-    // sync recorre 1 nivel, así que conviene conectar la carpeta del año).
-    biometrico: 'OneDrive\\Anuar\\SBARRO Cochabamba\\FORMATOS CBBA\\PAGOS SUELDOS DESDE 2017\\PAGOS SUELDOS 2026',
-  },
-  [GROUP_IDS.SOS_POLLO]: {
-    // Elegido por Anuar (20-ago-2026): dentro de la carpeta de cuadernos del local.
-    horarios: 'OneDrive\\SOS POLLO PRADO\\CUADERNOS DE GERENTES\\CUADERNOS GERENTES\\CUADERNOS GERENTES 2026',
-    biometrico: 'OneDrive\\SOS POLLO PRADO\\CUADERNOS DE GERENTES\\CUADERNOS GERENTES\\BIOMETRICO',
-  },
+  [GROUP_IDS.TUESDAY]: porLocal('TUESDAY AMERICA'),
+  [GROUP_IDS.SBARRO_HUPER]: porLocal('SBARRO HUPERMALL'),
+  [GROUP_IDS.SBARRO_AMERICA]: porLocal('SBARRO AMERICA'),
+  [GROUP_IDS.SOS_POLLO]: porLocal('SOS POLLO PRADO'),
 }
 
 export const rutaSugerida = (groupId, tipo) => RUTAS_SUGERIDAS[groupId]?.[tipo] || null
