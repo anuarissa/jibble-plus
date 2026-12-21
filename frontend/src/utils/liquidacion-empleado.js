@@ -69,7 +69,7 @@ export function exportLiquidacionEmpleado({ fila, nombreLocal, rangoLabel, fuent
     { Campo: 'Multa por retraso', Valor: TARIFA_MULTA_LABEL },
     { Campo: 'No marcar entrada o salida', Valor: `Bs ${MULTA_NO_REGISTRO} por día` },
     { Campo: 'Faltar al trabajo (día programado sin marcar)', Valor: `Bs ${MULTA_FALTA} por día, además de no pagarse esas horas (falta justificada no descuenta)` },
-    { Campo: 'Llegar antes del horario', Valor: 'No suma horas (la ventana arranca a la hora programada)' },
+    { Campo: 'Llegar antes del horario', Valor: 'No suma horas, salvo que el encargado apruebe esos minutos (si tenía permiso)' },
     { Campo: 'Quedarse después de la salida', Valor: 'Solo se paga lo que el encargado apruebe (todo o una parte); pasada la medianoche cuenta igual' },
     ...(modeloMensual ? [{ Campo: 'Mes completo', Valor: `Bs ${modeloMensual.sueldoCompleto} al cubrir ${modeloMensual.horasCompletas} h; proporcional si no llega; sobre ${modeloMensual.horasCompletas} h a Bs ${modeloMensual.tarifaExtra}/h` }] : []),
   ]
@@ -95,7 +95,9 @@ export function exportLiquidacionEmpleado({ fila, nombreLocal, rangoLabel, fuent
         // Pendiente = lo aprobable menos lo ya aprobado (cubre aprobaciones parciales);
         // lo denegado ya no está pendiente.
         'Por aprobar (min)': (!c.anomalia && !c.extraDenegada && (c.extraAprobable || 0) - (c.minExtraComputado || 0) > 0) ? (c.extraAprobable - (c.minExtraComputado || 0)) : '',
-        'Horas pagadas': c.falto ? 0 : r2(c.anomalia ? (c.horasPagables || 0) : (c.horas || 0)),
+        // Reales = lo que marcó. Pagadas = su horario + los minutos extra aprobados (cambia con cada aprobación).
+        'Horas reales': c.falto || c.registroIncompleto || !c.fichaje ? '' : r2(c.horas || 0),
+        'Horas pagadas': c.falto ? 0 : r2(c.horasAprobadas || 0),
         'No-registro (Bs)': noReg ? -noReg : '',
         'Falta (Bs)': faltaDelDia(c) ? -faltaDelDia(c) : '',
         Comentario: [
@@ -114,7 +116,8 @@ export function exportLiquidacionEmpleado({ fila, nombreLocal, rangoLabel, fuent
     'Prog. salida': '', 'Salida real': '',
     'Extra aprobado (min)': f.minExtra || '',
     'Por aprobar (min)': f.minExtraPendiente || '',
-    'Horas pagadas': r2(f.horasPagables),
+    'Horas reales': r2(diaRows.reduce((a, x) => a + (typeof x['Horas reales'] === 'number' ? x['Horas reales'] : 0), 0)),
+    'Horas pagadas': r2(f.horasPagables + (f.minExtra || 0) / 60),
     'No-registro (Bs)': f.descuentoNoRegistro ? -r2(f.descuentoNoRegistro) : '',
     'Falta (Bs)': f.descuentoFaltas ? -r2(f.descuentoFaltas) : '',
     Comentario: `Total a pagar: Bs ${r2(f.totalAPagar)}`,
@@ -147,7 +150,8 @@ export function exportLiquidacionEmpleado({ fila, nombreLocal, rangoLabel, fuent
         { label: 'Salida real', accessor: 'Salida real', width: 11 },
         { label: 'Extra aprob. (min)', accessor: 'Extra aprobado (min)', width: 15, numFmt: '0' },
         { label: 'Por aprobar (min)', accessor: 'Por aprobar (min)', width: 15, numFmt: '0' },
-        { label: 'Horas pagadas', accessor: 'Horas pagadas', width: 13, numFmt: '0.00' },
+        { label: 'Horas reales', accessor: 'Horas reales', width: 12, numFmt: '0.00' },
+        { label: 'Horas pagadas (horario + extra aprob.)', accessor: 'Horas pagadas', width: 18, numFmt: '0.00' },
         { label: 'No-registro (Bs)', accessor: 'No-registro (Bs)', width: 14, numFmt: '"Bs" #,##0.00' },
         { label: 'Falta (Bs)', accessor: 'Falta (Bs)', width: 11, numFmt: '"Bs" #,##0.00' },
         { label: 'Comentario', accessor: 'Comentario', width: 60 },

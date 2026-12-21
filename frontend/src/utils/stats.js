@@ -238,12 +238,14 @@ function resolverDiaPartido({ segments, fichajesDelDia, condonaciones, extrasApr
   const revisarTemprano = minAntes >= 30
   const minDespues = Math.max(0, minSalidaDiff ?? 0)
   const extraAprobable = minDespues > 15 ? minDespues : 0
+  // Tope de lo que se puede aprobar en un día normal: lo que estuvo de más (antes de cada tramo + después del último).
+  const extraMax = minAntes + minDespues
 
   const anomalia = !!(registroIncompleto || horas > 16 || maxMin > 180 || minAntes > 180 ||
     (minSalidaDiff != null && minSalidaDiff < -180))
   const aprP = ultima ? extrasAprobadas?.[ultima.id] : null
   const { extraAprobada, extraDenegada, extraSugerido, minExtraAprobado, revisado } =
-    decisionExtra(aprP, { anomalia, extraAprobable, horasAbsurdas: horas > 16 && !registroIncompleto })
+    decisionExtra(aprP, { anomalia, extraAprobable, extraMax, horasAbsurdas: horas > 16 && !registroIncompleto })
   // Desfase absurdo (>3 h) = horario mal cargado → no recortar, pagar horas crudas (día en rojo).
   const horasVentana = Math.max(0, horas - minAntes / 60 - minDespues / 60)
   const horasPagables = (registroIncompleto || horas > 16) ? horasProgramadas
@@ -259,9 +261,10 @@ function resolverDiaPartido({ segments, fichajesDelDia, condonaciones, extrasApr
     programadoEnd: ultimaSeg.endTime,
     segments,
     salidaState, minSalidaDiff, minExtraComputado,
-    minAntes, revisarTemprano, extraAprobable, extraAprobada, extraDenegada, extraSugerido,
+    minAntes, revisarTemprano, extraAprobable, extraMax, extraAprobada, extraDenegada, extraSugerido,
     extraKey: ultima?.id || null,   // attendanceId con el que se aprueba el extra
     horasProgramadas, horasPagables, registroIncompleto, anomalia, revisado,
+    horasAprobadas: horasPagables + minExtraComputado / 60,   // lo que se paga ese día: su horario + lo aprobado
     motivoColor, turnoCustom, esPartido: true,
   }
 }
@@ -332,6 +335,7 @@ function resolverDia({ emp, day, fichajesEmp, sched, condonaciones, extrasAproba
         minSalidaDiff: null,
         horasProgramadas: 0,
         horasPagables: dudosoSH ? 0 : horasSH,
+        horasAprobadas: dudosoSH ? 0 : horasSH,
         registroIncompleto: false,
         anomalia: dudosoSH,
         sinHorario: true,
@@ -359,6 +363,7 @@ function resolverDia({ emp, day, fichajesEmp, sched, condonaciones, extrasAproba
       // ese día se perdía (153 h = Bs 2.429 solo en Tuesday de sep-2026). Mismo
       // criterio que el día sin horario cargado: registro incompleto → 0 + anomalía.
       horasPagables: dudosoLibre ? 0 : horasLibre,
+      horasAprobadas: dudosoLibre ? 0 : horasLibre,
       anomalia: dudosoLibre,
       motivoColor: 'diaLibreTrabajado',
       turnoCustom: false,
@@ -452,6 +457,9 @@ function resolverDia({ emp, day, fichajesEmp, sched, condonaciones, extrasAproba
   const revisarTemprano = minAntes >= 30
   const minDespues = Math.max(0, minSalidaDiff ?? 0)
   const extraAprobable = minDespues > 15 ? minDespues : 0
+  // Tope de lo que se puede aprobar en un día normal: lo que estuvo de más = llegó antes + se quedó después
+  // (Anuar, 20-dic-2026: si llegó antes con permiso, esos minutos también se pueden pagar).
+  const extraMax = minAntes + minDespues
 
   // Horas programadas del día (para pagar días con registro incompleto u horas absurdas).
   let horasProgramadas = 0
@@ -480,7 +488,7 @@ function resolverDia({ emp, day, fichajesEmp, sched, condonaciones, extrasAproba
   // Anuar decida a mano (ver decisionExtra).
   const apr = extrasAprobadas?.[fich.id]
   const { extraAprobada, extraDenegada, extraSugerido, minExtraAprobado, revisado } =
-    decisionExtra(apr, { anomalia, extraAprobable, horasAbsurdas: horas > 16 && !registroIncompleto })
+    decisionExtra(apr, { anomalia, extraAprobable, extraMax, horasAbsurdas: horas > 16 && !registroIncompleto })
 
   // Horas PAGABLES = ventana programada ∩ fichada: se descuenta lo llegado antes
   // y lo quedado después (el extra aprobado se suma aparte en la planilla).
@@ -506,13 +514,15 @@ function resolverDia({ emp, day, fichajesEmp, sched, condonaciones, extrasAproba
     minExtraComputado,
     minAntes,                       // llegó X min antes del horario (no pagados)
     revisarTemprano,                // ≥30 min antes → llamada de atención
-    extraAprobable,                 // min COMPLETOS tras la salida (si >15) que Anuar puede aprobar
+    extraAprobable,                 // min COMPLETOS tras la salida (si >15) — lo que queda "por aprobar"
+    extraMax,                       // tope de lo aprobable: llegó antes + se quedó después
     extraAprobada,                  // ya aprobado → suma minExtraComputado
     extraDenegada,                  // Anuar dijo que NO → deja de figurar como pendiente
     extraSugerido,                  // valor inicial del input de aprobación
     extraKey: fich.id,              // attendanceId con el que se aprueba el extra
     horasProgramadas,
     horasPagables,
+    horasAprobadas: horasPagables + minExtraComputado / 60,  // lo que se paga ese día: su horario + lo aprobado
     registroIncompleto,
     anomalia,
     revisado,                       // día anómalo ya decidido por Anuar (aprobó o denegó)
@@ -583,22 +593,27 @@ export const MAX_EXTRA_MANUAL = 720
 // Decisión de Anuar sobre las extras de un día. apr = extrasAprobadas[attendanceId]:
 //   { aprobada: true, minutos }  → se pagan esos minutos
 //   { denegada: true }           → no se pagan y el día deja de estar pendiente
-// Días NORMALES: se aprueba hasta lo que se quedó (total o parcial).
+// Días NORMALES: se aprueba hasta lo que ESTUVO DE MÁS = llegó antes + se quedó
+// después (extraMax). Pedido de Anuar (20-dic-2026, video de Giuseppe el 06/11:
+// horario 09:30–16:00, marcó 06:30–16:26): si llegó antes CON PERMISO hay que
+// poder pagar esos minutos (90 de 206), no solo los 26 que se quedó. Nunca más
+// de lo que estuvo. Sin extraMax (llamadas viejas) el tope es extraAprobable.
 // Días ANÓMALOS (horas absurdas, horario mal cargado, registro incompleto): el
 // cálculo automático no es confiable (pedido de Anuar 10-sep-2026) → los minutos
 // aprobados son los que él escribe, sin tope contra lo calculado. Se sugiere lo
 // que se quedó solo en "horas absurdas" (ahí se pagan las programadas y la
 // salida sí es real); en horario mal cargado ya se pagan las horas fichadas
 // completas, así que la sugerencia es 0 para no pagar dos veces.
-export function decisionExtra(apr, { anomalia, extraAprobable, horasAbsurdas }) {
+export function decisionExtra(apr, { anomalia, extraAprobable, extraMax, horasAbsurdas }) {
   const extraAprobada = !!apr?.aprobada
   const extraDenegada = !extraAprobada && !!apr?.denegada
   const extraSugerido = anomalia ? (horasAbsurdas ? extraAprobable : 0) : extraAprobable
+  const tope = Math.max(extraAprobable || 0, extraMax || 0)
   let minExtraAprobado = 0
   if (extraAprobada) {
     minExtraAprobado = anomalia
       ? Math.max(0, Math.min(MAX_EXTRA_MANUAL, Math.round(Number(apr.minutos) || 0)))
-      : Math.min(apr.minutos ?? extraAprobable, extraAprobable)
+      : Math.max(0, Math.min(Number(apr.minutos ?? extraAprobable) || 0, tope))
   }
   return { extraAprobada, extraDenegada, extraSugerido, minExtraAprobado, revisado: anomalia && (extraAprobada || extraDenegada) }
 }
@@ -647,7 +662,8 @@ export function extrasYRetrasoDeCells(cells) {
     if (!c.anomalia) {
       const pendiente = c.extraDenegada ? 0 : (c.extraAprobable || 0) - (c.minExtraComputado || 0)
       if (pendiente > 0) { minExtraPendiente += pendiente; diasExtraPendiente++ }
-      if (c.revisarTemprano) { diasTemprano++; minAntesTotal += c.minAntes || 0 }
+      // Llegada temprana: deja de ser señal de revisión cuando Anuar ya decidió el día (aprobó o denegó).
+      if (c.revisarTemprano && !c.extraAprobada && !c.extraDenegada) { diasTemprano++; minAntesTotal += c.minAntes || 0 }
     }
     // Día anómalo ya decidido (aprobó o denegó) deja de contar como "a revisar".
     if (c.anomalia && !c.revisado) anomalias++
@@ -698,6 +714,8 @@ export function celdaToRow(empleado, c, nombreLocal) {
       'Salida real': '',
       'Diff salida (min)': '',
       'Horas trabajadas': '',
+      'Min extra aprobado': '',
+      'Horas aprobadas': '',
     }
   }
   if (c.falto) {
@@ -714,6 +732,8 @@ export function celdaToRow(empleado, c, nombreLocal) {
       'Salida real': '',
       'Diff salida (min)': '',
       'Horas trabajadas': '',
+      'Min extra aprobado': '',
+      'Horas aprobadas': '',
     }
   }
   const estadoStr =
@@ -736,7 +756,11 @@ export function celdaToRow(empleado, c, nombreLocal) {
     'Programado salida': c.programadoEnd || '',
     'Salida real': c.fichaje?.clockOut ? formatHora(c.fichaje.clockOut) : '',
     'Diff salida (min)': c.minSalidaDiff != null ? c.minSalidaDiff : '',
+    // 'Horas trabajadas' = lo que marcó (horas REALES). 'Horas aprobadas' = lo que se paga ese día:
+    // su horario + los minutos extra aprobados (cambia con cada aprobación). Pedido de Anuar, 20-dic-2026.
     'Horas trabajadas': c.horas != null ? c.horas.toFixed(2) : '',
+    'Min extra aprobado': c.minExtraComputado || 0,
+    'Horas aprobadas': c.horasAprobadas != null ? c.horasAprobadas.toFixed(2) : '',
   }
 }
 
@@ -748,9 +772,11 @@ export const EXPORT_COLUMNS_ASISTENCIA = [
   { label: 'Estado', accessor: 'Estado' },
   { label: 'Programado entrada', accessor: 'Programado entrada' },
   { label: 'Entrada real', accessor: 'Entrada real' },
-  { label: 'Min tarde', accessor: 'Min tarde' },
+  { label: 'Min tarde', accessor: 'Min tarde', numFmt: '0' },
   { label: 'Programado salida', accessor: 'Programado salida' },
   { label: 'Salida real', accessor: 'Salida real' },
-  { label: 'Diff salida (min)', accessor: 'Diff salida (min)' },
-  { label: 'Horas trabajadas', accessor: 'Horas trabajadas' },
+  { label: 'Diff salida (min)', accessor: 'Diff salida (min)', numFmt: '0' },
+  { label: 'Horas reales (marcadas)', accessor: 'Horas trabajadas', numFmt: '0.00' },
+  { label: 'Min extra aprobado', accessor: 'Min extra aprobado', numFmt: '0' },
+  { label: 'Horas aprobadas', accessor: 'Horas aprobadas', numFmt: '0.00' },
 ]

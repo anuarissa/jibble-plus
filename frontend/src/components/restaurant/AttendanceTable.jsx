@@ -1,8 +1,11 @@
 import { useMemo, useState } from 'react'
 import { addDays, format, startOfWeek, addMonths, startOfMonth } from 'date-fns'
-import { ChevronLeft, ChevronRight, CalendarDays, Calendar, CalendarRange, Download, FileSpreadsheet } from 'lucide-react'
+import { ChevronLeft, ChevronRight, CalendarDays, Calendar, CalendarRange, Download, FileSpreadsheet, Fingerprint, MonitorSmartphone } from 'lucide-react'
 import { Avatar } from '../ui/Avatar'
 import { tablaSemanal, vistaDia, tablaMensual, celdaToRow, EXPORT_COLUMNS_ASISTENCIA } from '../../utils/stats'
+import { GRUPOS_SOLO_BIOMETRICO } from '../../config/employees'
+import { mesesConDatos, useBioVersion } from '../../utils/biometrico-store'
+import { useAsistenciaBio } from '../../hooks/useAsistenciaBio'
 import { formatHoras, formatHora, formatFechaCorta, formatFecha, formatMesAno, formatDiaLargo } from '../../utils/format'
 import { exportCSV, exportExcel, resaltarPorEstado } from '../../utils/export'
 import { descargarReporteSemanal } from '../../utils/reporte-semanal'
@@ -68,20 +71,71 @@ export function AttendanceTable({ empleados, attendance, schedules, condonacione
   const [detalle, setDetalle] = useState(null) // { celda, empleado }
   const [reporteEmpId, setReporteEmpId] = useState(null) // empleado para el reporte individual
   const [reporteMensualAbierto, setReporteMensualAbierto] = useState(false)
+  // Fuente: null = automática (Biométrico en los locales sin Jibble, App en el resto).
+  // Mismo criterio que Sueldos: en América el sueldo sale del aparato (Anuar, 20-dic-2026).
+  const [fuente, setFuente] = useState(null)
 
   function ir(delta) { setOffset(o => o + delta) }
   function hoy() { setOffset(0) }
 
   const nombreLocal = cfg?.config?.locales?.[group?.id]?.name || group?.name || 'local'
 
+  const bioVersion = useBioVersion()
+  const esLocalBio = GRUPOS_SOLO_BIOMETRICO.has(group?.id) || (empleados.length > 0 && empleados.every(p => p.synthetic))
+  // Todas las marcas del aparato cargadas para el local (las vistas filtran por día).
+  const rangoBio = useMemo(() => {
+    const meses = group?.id ? mesesConDatos(group.id) : []
+    return meses.length ? { iniStr: `${meses[0].mesStr}-01`, finStr: `${meses[meses.length - 1].mesStr}-31` } : null
+  }, [group?.id, bioVersion])
+  const fuenteEfectiva = fuente ?? (esLocalBio ? 'bio' : 'app')
+  const asistenciaBio = useAsistenciaBio({
+    groupId: rangoBio ? group?.id : null, iniStr: rangoBio?.iniStr, finStr: rangoBio?.finStr,
+    empleadosLocal: empleados, esLocalBio,
+  })
+  const attendanceEf = fuenteEfectiva === 'bio' ? asistenciaBio.rows : attendance
+  // Con la App no van los empleados que solo existen en el aparato (no usan Jibble: saldrían con faltas).
+  const empleadosEf = useMemo(
+    () => (fuenteEfectiva === 'app' ? empleados.filter(p => !p.synthetic) : empleados),
+    [empleados, fuenteEfectiva]
+  )
+  const sufijo = fuenteEfectiva === 'bio' ? '_BIOMETRICO' : ''
+  // Extras aprobadas en Sueldos: cambian las "Horas aprobadas" de cada día (pantalla y Excel).
+  const extrasAprobadas = cfg?.extrasAprobadas || null
+
   return (
     <div className="surface p-5 grain">
       <div className="flex items-center justify-between mb-5 flex-wrap gap-3">
         <div>
           <h3 className="font-display font-semibold text-xl">Asistencia</h3>
-          <p className="text-sm text-ink-200 mt-1">Click en celda para detalle/condonar · Click en nombre del empleado para reporte individual</p>
+          <p className="text-sm text-ink-200 mt-1">
+            Click en celda para detalle/condonar · Click en nombre del empleado para reporte individual
+            {(rangoBio || esLocalBio) && <> · fuente: <span className="text-ink-50 font-medium">{fuenteEfectiva === 'bio' ? 'Biométrico (aparato)' : 'App (Jibble)'}</span></>}
+          </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
+          {(rangoBio || esLocalBio) && (
+            <div className="flex gap-1 bg-bg-700/50 p-1 rounded-xl border border-white/5" data-testid="selector-fuente-asistencia">
+              <button
+                onClick={() => setFuente('app')}
+                disabled={esLocalBio}
+                className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold transition disabled:opacity-35 disabled:cursor-not-allowed ${
+                  fuenteEfectiva === 'app' ? 'bg-accent text-white shadow-glow' : 'text-ink-200 hover:text-ink-50'
+                }`}
+                title={esLocalBio ? 'Este local no usa Jibble — solo biométrico' : 'Fichajes de Jibble (celulares / kiosco)'}
+              >
+                <MonitorSmartphone size={14} /> App
+              </button>
+              <button
+                onClick={() => setFuente('bio')}
+                className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold transition ${
+                  fuenteEfectiva === 'bio' ? 'bg-accent text-white shadow-glow' : 'text-ink-200 hover:text-ink-50'
+                }`}
+                title="Marcas del aparato biométrico del local"
+              >
+                <Fingerprint size={14} /> Biométrico
+              </button>
+            </div>
+          )}
           <div className="flex gap-1 bg-bg-700/50 p-1 rounded-xl border border-white/5">
             {MODOS.map(m => (
               <button
@@ -104,21 +158,24 @@ export function AttendanceTable({ empleados, attendance, schedules, condonacione
       </div>
 
       {modo === 'dia' && (
-        <DiaView empleados={empleados} attendance={attendance} schedules={schedules}
+        <DiaView empleados={empleadosEf} attendance={attendanceEf} schedules={schedules}
                  condonaciones={condonaciones} turnos={turnos} personOverrides={personOverrides}
+                 extrasAprobadas={extrasAprobadas} sufijo={sufijo}
                  offset={offset} onCelda={(c, emp) => setDetalle({ celda: c, empleado: emp })}
                  nombreLocal={nombreLocal} />
       )}
       {modo === 'semana' && (
-        <SemanaView empleados={empleados} attendance={attendance} schedules={schedules}
+        <SemanaView empleados={empleadosEf} attendance={attendanceEf} schedules={schedules}
                     condonaciones={condonaciones} turnos={turnos} personOverrides={personOverrides}
+                    extrasAprobadas={extrasAprobadas} sufijo={sufijo}
                     offset={offset} onCelda={(c, emp) => setDetalle({ celda: c, empleado: emp })}
                     onEmpleado={(empId) => setReporteEmpId(empId)}
                     nombreLocal={nombreLocal} cfg={cfg} group={group} />
       )}
       {modo === 'mes' && (
-        <MesView empleados={empleados} attendance={attendance} schedules={schedules}
+        <MesView empleados={empleadosEf} attendance={attendanceEf} schedules={schedules}
                  condonaciones={condonaciones} turnos={turnos} personOverrides={personOverrides}
+                 extrasAprobadas={extrasAprobadas} sufijo={sufijo}
                  offset={offset} onCelda={(c, emp) => setDetalle({ celda: c, empleado: emp })}
                  onReporteMensual={() => setReporteMensualAbierto(true)}
                  nombreLocal={nombreLocal} cfg={cfg} group={group} />
@@ -148,8 +205,8 @@ export function AttendanceTable({ empleados, attendance, schedules, condonacione
 
       {reporteEmpId && cfg && group && (
         <EmployeeReportModal
-          empleados={empleados}
-          attendance={attendance}
+          empleados={empleadosEf}
+          attendance={attendanceEf}
           schedules={schedules}
           cfg={cfg}
           group={group}
@@ -160,8 +217,8 @@ export function AttendanceTable({ empleados, attendance, schedules, condonacione
 
       {reporteMensualAbierto && cfg && group && (
         <MonthlyReportModal
-          empleados={empleados}
-          attendance={attendance}
+          empleados={empleadosEf}
+          attendance={attendanceEf}
           schedules={schedules}
           cfg={cfg}
           group={group}
@@ -174,18 +231,18 @@ export function AttendanceTable({ empleados, attendance, schedules, condonacione
 
 // ============== VISTA DÍA ==============
 
-function DiaView({ empleados, attendance, schedules, condonaciones, turnos, personOverrides, offset, onCelda, nombreLocal }) {
+function DiaView({ empleados, attendance, schedules, condonaciones, turnos, personOverrides, extrasAprobadas, sufijo = '', offset, onCelda, nombreLocal }) {
   const dia = useMemo(() => addDays(new Date(), offset), [offset])
   const filas = useMemo(
-    () => vistaDia({ empleados, attendance, schedules, dia, condonaciones, turnos, personOverrides }),
-    [empleados, attendance, schedules, dia, condonaciones, turnos, personOverrides]
+    () => vistaDia({ empleados, attendance, schedules, dia, condonaciones, extrasAprobadas, turnos, personOverrides }),
+    [empleados, attendance, schedules, dia, condonaciones, extrasAprobadas, turnos, personOverrides]
   )
 
   const exportRows = useMemo(
     () => filas.map(f => celdaToRow(f.empleado, f, nombreLocal)),
     [filas, nombreLocal]
   )
-  const fileBase = `asistencia_${nombreLocal.replace(/[^a-z0-9]+/gi, '_')}_dia_${format(dia, 'dd-MM-yyyy')}`
+  const fileBase = `asistencia_${nombreLocal.replace(/[^a-z0-9]+/gi, '_')}_dia_${format(dia, 'dd-MM-yyyy')}${sufijo}`
 
   return (
     <>
@@ -280,12 +337,12 @@ function DiaView({ empleados, attendance, schedules, condonaciones, turnos, pers
 
 // ============== VISTA SEMANA ==============
 
-function SemanaView({ empleados, attendance, schedules, condonaciones, turnos, personOverrides, offset, onCelda, onEmpleado, nombreLocal, cfg, group }) {
+function SemanaView({ empleados, attendance, schedules, condonaciones, turnos, personOverrides, extrasAprobadas, sufijo = '', offset, onCelda, onEmpleado, nombreLocal, cfg, group }) {
   const ini = useMemo(() => addDays(startOfWeek(new Date(), { weekStartsOn: 1 }), offset * 7), [offset])
   const fin = useMemo(() => addDays(ini, 6), [ini])
   const data = useMemo(
-    () => tablaSemanal({ empleados, attendance, schedules, ini, condonaciones, turnos, personOverrides }),
-    [empleados, attendance, schedules, ini, condonaciones, turnos, personOverrides]
+    () => tablaSemanal({ empleados, attendance, schedules, ini, condonaciones, extrasAprobadas, turnos, personOverrides }),
+    [empleados, attendance, schedules, ini, condonaciones, extrasAprobadas, turnos, personOverrides]
   )
   const dayLabels = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 
@@ -298,7 +355,7 @@ function SemanaView({ empleados, attendance, schedules, condonaciones, turnos, p
     }
     return out
   }, [data, nombreLocal])
-  const fileBase = `asistencia_${nombreLocal.replace(/[^a-z0-9]+/gi, '_')}_sem_${format(ini, 'dd-MM-yyyy')}`
+  const fileBase = `asistencia_${nombreLocal.replace(/[^a-z0-9]+/gi, '_')}_sem_${format(ini, 'dd-MM-yyyy')}${sufijo}`
 
   function generarReporte() {
     descargarReporteSemanal({
@@ -393,11 +450,11 @@ function SemanaView({ empleados, attendance, schedules, condonaciones, turnos, p
 
 // ============== VISTA MES ==============
 
-function MesView({ empleados, attendance, schedules, condonaciones, turnos, personOverrides, offset, onCelda, onReporteMensual, nombreLocal, cfg, group }) {
+function MesView({ empleados, attendance, schedules, condonaciones, turnos, personOverrides, extrasAprobadas, sufijo = '', offset, onCelda, onReporteMensual, nombreLocal, cfg, group }) {
   const mes = useMemo(() => addMonths(startOfMonth(new Date()), offset), [offset])
   const data = useMemo(
-    () => tablaMensual({ empleados, attendance, schedules, mes, condonaciones, turnos, personOverrides }),
-    [empleados, attendance, schedules, mes, condonaciones, turnos, personOverrides]
+    () => tablaMensual({ empleados, attendance, schedules, mes, condonaciones, extrasAprobadas, turnos, personOverrides }),
+    [empleados, attendance, schedules, mes, condonaciones, extrasAprobadas, turnos, personOverrides]
   )
 
   const totalEmp = data.filas.length
@@ -414,7 +471,7 @@ function MesView({ empleados, attendance, schedules, condonaciones, turnos, pers
     }
     return out
   }, [data, nombreLocal])
-  const fileBase = `asistencia_${nombreLocal.replace(/[^a-z0-9]+/gi, '_')}_mes_${format(mes, 'MM-yyyy')}`
+  const fileBase = `asistencia_${nombreLocal.replace(/[^a-z0-9]+/gi, '_')}_mes_${format(mes, 'MM-yyyy')}${sufijo}`
 
   return (
     <>

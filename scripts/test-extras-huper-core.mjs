@@ -11,7 +11,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import * as XLSX from 'xlsx-js-style'
-import { decisionExtra, MAX_EXTRA_MANUAL } from '../frontend/src/utils/stats'
+import { decisionExtra, MAX_EXTRA_MANUAL, celdaToRow, EXPORT_COLUMNS_ASISTENCIA } from '../frontend/src/utils/stats'
 import { resumenSueldos } from '../frontend/src/utils/resumen-sueldos'
 import { parseWorkbookTurnos } from '../frontend/src/utils/excel-turnos'
 import {
@@ -41,7 +41,7 @@ export async function correr() {
     const normal = { anomalia: false, extraAprobable: 45, horasAbsurdas: false }
     check('normal sin decisión: sugiere lo que se quedó (45)', decisionExtra(null, normal).extraSugerido === 45)
     check('normal aprobado parcial 30 de 45 → paga 30', decisionExtra({ aprobada: true, minutos: 30 }, normal).minExtraAprobado === 30)
-    check('normal: no se puede aprobar más de lo que se quedó (90 → 45)', decisionExtra({ aprobada: true, minutos: 90 }, normal).minExtraAprobado === 45)
+    check('normal sin llegada temprana: no se puede aprobar más de lo que se quedó (90 → 45)', decisionExtra({ aprobada: true, minutos: 90 }, normal).minExtraAprobado === 45)
     const den = decisionExtra({ denegada: true }, normal)
     check('normal denegado → paga 0 y queda marcado', den.extraDenegada && den.minExtraAprobado === 0)
 
@@ -101,6 +101,62 @@ export async function correr() {
       con.diasARevisar === 1 && sin.diasARevisar === 3)
     const dif = Math.round((con.totalAPagar - sin.totalAPagar) * 100) / 100
     check(`la planilla paga las 2 h extra aprobadas (+Bs ${dif} = 2 h × 13,75 × 1,5)`, Math.abs(dif - 41.25) < 0.01)
+  }
+
+  // ── 1c) Llegó antes con permiso (Anuar, 20-dic-2026, video de Giuseppe el 06/11) ──
+  // Tope de lo aprobable = lo que estuvo de más (llegó antes + se quedó después) y
+  // las "Horas aprobadas" (horario + lo aprobado) cambian con cada aprobación.
+  console.log('═══ Llegó antes con permiso: hasta lo que estuvo de más (Giuseppe 06/11) ═══')
+  {
+    const conLlegada = { anomalia: false, extraAprobable: 26, extraMax: 206, horasAbsurdas: false }
+    check('sugiere solo lo que se quedó después (26)', decisionExtra(null, conLlegada).extraSugerido === 26)
+    check('aprobar 90 (llegó antes con permiso) → paga 90', decisionExtra({ aprobada: true, minutos: 90 }, conLlegada).minExtraAprobado === 90)
+    check('aprobar 300 → tope 206 (180 antes + 26 después)', decisionExtra({ aprobada: true, minutos: 300 }, conLlegada).minExtraAprobado === 206)
+
+    const g = { id: 'g1', fullName: 'Giuseppe Prueba' }
+    const sched = [{ personId: 'g1', startTime: '09:30', endTime: '16:00', daysOfWeek: [1, 2, 3, 4, 5, 6], expectedHoursPerWeek: 39 }]
+    const att = [
+      // Viernes 06/11: horario 09:30–16:00, marcó 06:30–16:26 (llegó 180 antes, se quedó 26)
+      { id: 'v06', personId: 'g1', groupId: 'g', date: '2026-11-06', clockIn: bol(2026, 11, 6, '06:30'), clockOut: bol(2026, 11, 6, '16:26') },
+      // Sábado 07/11: llegó 180 antes y salió casi a horario (+5): solo llegada temprana
+      { id: 's07', personId: 'g1', groupId: 'g', date: '2026-11-07', clockIn: bol(2026, 11, 7, '06:30'), clockOut: bol(2026, 11, 7, '16:05') },
+    ]
+    const base = {
+      empleados: [g], attendance: att, schedules: sched, condonaciones: {}, turnos: {}, personOverrides: {},
+      ini: new Date(2026, 10, 6), fin: new Date(2026, 10, 7),
+      settings: { multiplicadorExtra: 1.5 }, getTarifa: () => 13.75, groupId: 'g',
+    }
+    const fila = apr => resumenSueldos({ ...base, extrasAprobadas: apr }).filas[0]
+    const dia = (f, d) => f.cells.find(c => c.dayStr === d)
+    const sin = fila({})
+    const v = dia(sin, '2026-11-06')
+    check(`06/11 horas reales 9,93 (${v?.horas?.toFixed(2)})`, Math.abs(v.horas - 9.9333) < 0.001)
+    check(`06/11 se puede aprobar hasta 206 (${v.extraMax}) y quedan por aprobar los 26 que se quedó (${v.extraAprobable})`,
+      v.extraMax === 206 && v.extraAprobable === 26 && !v.anomalia)
+    check(`06/11 sin aprobar: horas aprobadas 6,50 (${v.horasAprobadas.toFixed(2)})`, Math.abs(v.horasAprobadas - 6.5) < 0.001)
+    for (const [min, horas, pagado] of [[21, 6.85, 21], [90, 8.0, 90], [300, 9.9333, 206]]) {
+      const c = dia(fila({ v06: { aprobada: true, minutos: min } }), '2026-11-06')
+      check(`aprobar ${min} → paga ${pagado} min y horas aprobadas ${horas.toFixed(2)} (${c.minExtraComputado} · ${c.horasAprobadas.toFixed(2)})`,
+        c.minExtraComputado === pagado && Math.abs(c.horasAprobadas - horas) < 0.001)
+    }
+    const row = celdaToRow(g, dia(fila({ v06: { aprobada: true, minutos: 21 } }), '2026-11-06'), 'HUPER')
+    check(`Excel: reales 9.93 · aprobado 21 min · aprobadas 6.85 (${row['Horas trabajadas']} · ${row['Min extra aprobado']} · ${row['Horas aprobadas']})`,
+      row['Horas trabajadas'] === '9.93' && row['Min extra aprobado'] === 21 && row['Horas aprobadas'] === '6.85')
+    check('Excel: las columnas nuevas están en EXPORT_COLUMNS_ASISTENCIA',
+      ['Horas trabajadas', 'Min extra aprobado', 'Horas aprobadas'].every(k => EXPORT_COLUMNS_ASISTENCIA.some(c => c.accessor === k)))
+
+    const s = dia(sin, '2026-11-07')
+    check(`07/11 solo llegó antes: nada por aprobar (${s.extraAprobable}) pero se puede aprobar hasta ${s.extraMax}`,
+      s.extraAprobable === 0 && s.extraMax === 185 && s.revisarTemprano)
+    check(`sin decidir: 2 llegadas tempranas y 26 min pendientes (${sin.diasTemprano} · ${sin.minExtraPendiente})`,
+      sin.diasTemprano === 2 && sin.minExtraPendiente === 26)
+    const con = fila({ v06: { aprobada: true, minutos: 90 }, s07: { aprobada: true, minutos: 60 } })
+    check(`decididas: 0 llegadas tempranas pendientes (${con.diasTemprano}) y 150 min pagados (${con.minExtra})`,
+      con.diasTemprano === 0 && con.minExtra === 150 && con.minExtraPendiente === 0)
+    check(`07/11 aprobado 60 → horas aprobadas 7,50 (${dia(con, '2026-11-07').horasAprobadas.toFixed(2)})`,
+      Math.abs(dia(con, '2026-11-07').horasAprobadas - 7.5) < 0.001)
+    const dif = Math.round((con.totalAPagar - sin.totalAPagar) * 100) / 100
+    check(`la planilla paga las 2,5 h aprobadas (+Bs ${dif} = 2,5 h × 13,75 × 1,5)`, Math.abs(dif - 51.56) < 0.01)
   }
 
   // ── 3) Bajas ────────────────────────────────────────────────────────────

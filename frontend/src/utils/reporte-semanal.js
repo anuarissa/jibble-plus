@@ -22,7 +22,8 @@ export function descargarReporteSemanal({
   const weekKey = format(ini, "RRRR-'W'II")
 
   // === DATOS BRUTOS DE LA SEMANA ===
-  const semana = tablaSemanal({ empleados, attendance, schedules, ini, condonaciones, turnos, personOverrides })
+  // Con las extras aprobadas: la hoja ASISTENCIA trae "Horas aprobadas" (horario + minutos aprobados).
+  const semana = tablaSemanal({ empleados, attendance, schedules, ini, condonaciones, extrasAprobadas: cfg?.extrasAprobadas || {}, turnos, personOverrides })
   const tardanzas = tardanzasConCondonacion(attendance, schedules, condonaciones, ini, fin, turnos, personOverrides)
     .filter(t => t.groupId === group.id)
   const fichajesSemana = attendanceEnRango(attendance, ini, fin).filter(a => a.groupId === group.id)

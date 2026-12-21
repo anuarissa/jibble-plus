@@ -22,7 +22,8 @@ export function descargarReporteMensual({
   const rangoLabel = `${format(ini, 'dd MMM')} – ${format(fin, 'dd MMM yyyy')}`
 
   // === DATOS BRUTOS DEL MES ===
-  const data = tablaMensual({ empleados, attendance, schedules, mes, condonaciones, turnos, personOverrides })
+  // Con las extras aprobadas: la hoja ASISTENCIA trae "Horas aprobadas" (horario + minutos aprobados).
+  const data = tablaMensual({ empleados, attendance, schedules, mes, condonaciones, extrasAprobadas: cfg?.extrasAprobadas || {}, turnos, personOverrides })
   const tardanzas = tardanzasConCondonacion(attendance, schedules, condonaciones, ini, fin, turnos, personOverrides)
     .filter(t => t.groupId === group.id)
 

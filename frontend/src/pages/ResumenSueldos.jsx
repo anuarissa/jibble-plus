@@ -22,10 +22,11 @@ import { FuenteBiometricoPanel } from '../components/sueldos/FuenteBiometricoPan
 import { resumenSueldos } from '../utils/resumen-sueldos'
 import { MODELO_MENSUAL_DEFAULT } from '../utils/payroll'
 import { celdaToRow, comentarioAnomalia, claveCondonacionFalta, MAX_EXTRA_MANUAL, EXPORT_COLUMNS_ASISTENCIA } from '../utils/stats'
-import { resolverPersonasBio, marcasToAttendance, aliasKeyBio } from '../utils/biometrico'
+import { aliasKeyBio } from '../utils/biometrico'
 import { exportLiquidacionEmpleado, multaDelDia, noRegistroDelDia, faltaDelDia } from '../utils/liquidacion-empleado'
-import { marcasEnRango, personasBioDeLocal, mesesConDatos, localesConBio, useBioVersion } from '../utils/biometrico-store'
-import { getAliasesBio, setAlias } from '../utils/carpeta-horarios'
+import { mesesConDatos, localesConBio, useBioVersion } from '../utils/biometrico-store'
+import { setAlias } from '../utils/carpeta-horarios'
+import { useAsistenciaBio } from '../hooks/useAsistenciaBio'
 import { asumirSemanasFaltantes, isoWeekKey, lunesDeSemana } from '../utils/turnos'
 import { rutaSugerida } from '../config/carpetas-locales'
 
@@ -149,36 +150,11 @@ export default function ResumenSueldos({ cfg }) {
 
   // Asistencia desde el biométrico: marcas del rango + resolución de nombres
   // (local con Jibble → alias/matcher a personId reales; sin Jibble → sintéticos).
-  const attendanceBio = useMemo(() => {
-    if (!grupoActivo) return { rows: [], noEncontrados: [], pendientes: [], avisos: [], nombresDuplicados: new Set() }
-    const iniStr = format(ini, 'yyyy-MM-dd')
-    const finStr = format(fin, 'yyyy-MM-dd')
-    const personasBio = personasBioDeLocal(grupoActivo)
-    const empleadosJibble = esLocalBio ? [] : empleadosLocal.filter(p => !p.synthetic)
-    const marcas = marcasEnRango(grupoActivo, iniStr, finStr)
-    const { mapa, noEncontrados, pendientes, avisos } = resolverPersonasBio({
-      groupId: grupoActivo, personasBio, empleadosJibble, aliases: getAliasesBio(grupoActivo), marcas,
-    })
-    // Días con marcas por id del aparato — se muestran junto al nombre para
-    // distinguir a dos personas homónimas (ej. FABIOLA 26 días vs fabiola 2 días).
-    const diasPorId = {}
-    for (const m of marcas) diasPorId[m.idBio] = (diasPorId[m.idBio] || 0) + 1
-    // Nombres repetidos en el aparato → el alias se guarda por id, no por nombre.
-    const vistos = new Map()
-    const nombresDuplicados = new Set()
-    for (const p of personasBio) {
-      const n = String(p.nombre || '').trim().toLowerCase()
-      if (vistos.has(n) && vistos.get(n) !== String(p.idBio)) nombresDuplicados.add(n)
-      else vistos.set(n, String(p.idBio))
-    }
-    return {
-      rows: marcasToAttendance(marcas, { groupId: grupoActivo, mapa }),
-      noEncontrados,
-      pendientes: pendientes.map(p => ({ ...p, dias: diasPorId[p.idBio] || 0 })),
-      avisos,
-      nombresDuplicados,
-    }
-  }, [grupoActivo, ini, fin, empleadosLocal, esLocalBio, bioVersion, aliasVersion])
+  // Mismo hook que la pestaña Asistencia: los ids coinciden y las aprobaciones valen en las dos.
+  const attendanceBio = useAsistenciaBio({
+    groupId: grupoActivo, iniStr: format(ini, 'yyyy-MM-dd'), finStr: format(fin, 'yyyy-MM-dd'),
+    empleadosLocal, esLocalBio, aliasVersion,
+  })
 
   const attendanceFuente = fuenteEfectiva === 'bio' ? attendanceBio.rows : data.attendance
 
@@ -749,11 +725,14 @@ function CeldaExtra({ c, aprobarExtra, denegarExtra, revertirExtra }) {
 
   if (c.extraAprobada && c.minExtraComputado > 0) {
     const parcial = !c.anomalia && c.minExtraComputado < c.extraAprobable
+    // Aprobó más de lo que se quedó después: el resto sale de lo que llegó antes (con permiso).
+    const conLlegada = !c.anomalia && c.minExtraComputado > (c.extraAprobable || 0)
     return (
       <span className="inline-flex items-center gap-1.5" data-testid="extra-aprobada">
         <span className={parcial ? 'text-warn font-medium' : 'text-good font-medium'}
           title={c.anomalia ? `Aprobado a mano: ${c.minExtraComputado} min extra se pagan además de las horas del día`
             : parcial ? `Aprobaste ${c.minExtraComputado} de los ${c.extraAprobable} min que se quedó — el resto sigue pendiente`
+            : conLlegada ? `Aprobaste ${c.minExtraComputado} min: ${c.extraAprobable || 0} que se quedó después y ${c.minExtraComputado - (c.extraAprobable || 0)} de los ${c.minAntes || 0} que llegó antes (máx. ${c.extraMax})`
             : `Aprobado completo: ${c.minExtraComputado} min pagados`}>
           +{c.minExtraComputado}{parcial ? ` de ${c.extraAprobable}` : ''} ✓
         </span>
@@ -763,16 +742,26 @@ function CeldaExtra({ c, aprobarExtra, denegarExtra, revertirExtra }) {
   }
 
   const manual = c.anomalia
-  if (!manual && !(c.extraAprobable > 0)) return <span className="text-ink-400">—</span>
+  // Llegó ≥30 min antes: esos minutos también se pueden aprobar (si tenía permiso), aunque no se haya quedado después.
+  const llegoAntes = !manual && c.revisarTemprano && (c.extraMax || 0) > 0
+  if (!manual && !(c.extraAprobable > 0) && !llegoAntes) return <span className="text-ink-400">—</span>
 
-  const maximo = manual ? MAX_EXTRA_MANUAL : c.extraAprobable
+  // Tope en días normales: lo que estuvo de más = llegó antes + se quedó después (nunca más de lo que estuvo).
+  const maximo = manual ? MAX_EXTRA_MANUAL : Math.max(c.extraMax || 0, c.extraAprobable || 0)
+  const minDespues = Math.max(0, (c.extraMax || 0) - (c.minAntes || 0))
+  const detalleMax = manual ? `máx. ${maximo}`
+    : `máx. ${maximo}: ${c.minAntes > 0 ? `llegó ${c.minAntes} antes + ` : ''}se quedó ${minDespues} después`
   const valor = minutos === '' ? (c.extraSugerido || 0) : minutos
   const aAprobar = Math.max(0, Math.min(Math.round(Number(valor) || 0), maximo))
   return (
     <span className="inline-flex items-center gap-1.5" data-testid={manual ? 'extra-manual' : 'extra-pendiente'}>
       {manual
         ? <span className="text-bad text-[10px] font-medium" title="Día con datos raros: el sistema no calcula las extras solo. Escribe cuántos minutos extra pagar además de las horas del día, o toca Denegar.">a mano</span>
-        : <span className="text-warn font-medium" title="Se quedó después de su salida programada — solo se paga lo que apruebes (todo o una parte)">{c.extraAprobable} min</span>}
+        : <span className="text-warn font-medium"
+            title={`${c.extraAprobable > 0 ? `Se quedó ${c.extraAprobable} min después de su salida. ` : ''}${c.minAntes > 0 ? `Llegó ${c.minAntes} min antes. ` : ''}Solo se paga lo que apruebes (${detalleMax}).`}>
+            {c.extraAprobable > 0 ? `${c.extraAprobable} min` : ''}
+            {llegoAntes && <span className="text-[10px] font-normal ml-1" data-testid="extra-llego-antes">+{c.minAntes} antes</span>}
+          </span>}
       <input
         type="number"
         min={0}
@@ -781,14 +770,14 @@ function CeldaExtra({ c, aprobarExtra, denegarExtra, revertirExtra }) {
         onChange={e => setMinutos(e.target.value)}
         onClick={e => e.stopPropagation()}
         className="w-14 px-1.5 py-0.5 text-right text-[11px] rounded-md bg-bg-700/70 border border-warn/40 text-ink-50 focus:outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-warn"
-        title={manual ? `Minutos extra a pagar este día (máx. ${maximo})` : `Cuántos minutos aprobar (máx. ${c.extraAprobable})`}
+        title={manual ? `Minutos extra a pagar este día (máx. ${maximo})` : `Cuántos minutos aprobar (${detalleMax})`}
         data-testid="input-min-extra"
       />
       <button
         onClick={e => { e.stopPropagation(); if (aAprobar > 0) { aprobarExtra(c.extraKey, aAprobar); setMinutos('') } }}
         disabled={aAprobar < 1}
         className={`${BTN_CHICO} bg-warn/15 border-warn/40 text-warn hover:bg-warn/25 focus-visible:outline-warn font-medium disabled:opacity-40 disabled:cursor-not-allowed`}
-        title={aAprobar > 0 ? `Pagar ${aAprobar} min extra${manual ? '' : ' (completos, incluidos los primeros 15)'}` : 'Escribe cuántos minutos pagar'}
+        title={aAprobar > 0 ? `Pagar ${aAprobar} min extra` : 'Escribe cuántos minutos pagar'}
       >Aprobar</button>
       <button
         onClick={e => { e.stopPropagation(); denegarExtra(c.extraKey); setMinutos('') }}
@@ -840,7 +829,7 @@ function FilaEmpleado({ f, abierto, onToggle, nombreLocal, rangoLabel, fuente, m
                   </span>
                 )}
                 {f.diasTemprano > 0 && (
-                  <span className="badge bg-warn/15 text-warn text-[10px] whitespace-nowrap" title={`Llegó ≥30 min antes de su horario en ${f.diasTemprano} día(s) (${f.minAntesTotal} min). Ese tiempo no se paga — revisa qué pasó.`}>
+                  <span className="badge bg-warn/15 text-warn text-[10px] whitespace-nowrap" title={`Llegó ≥30 min antes de su horario en ${f.diasTemprano} día(s) (${f.minAntesTotal} min). Ese tiempo no se paga salvo que lo apruebes en el detalle (Min extra), o toca Denegar.`}>
                     {f.diasTemprano} llegada{f.diasTemprano > 1 ? 's' : ''} temprana{f.diasTemprano > 1 ? 's' : ''}
                   </span>
                 )}
@@ -927,7 +916,7 @@ function FilaEmpleado({ f, abierto, onToggle, nombreLocal, rangoLabel, fuente, m
               </button>
             </div>
             <div className="overflow-x-auto scrollbar-thin">
-              <table className="w-full text-xs min-w-[900px]">
+              <table className="w-full text-xs min-w-[980px]">
                 <thead>
                   <tr className="text-left text-ink-400 uppercase tracking-wider">
                     <th className="pb-2 font-medium">Fecha</th>
@@ -938,14 +927,15 @@ function FilaEmpleado({ f, abierto, onToggle, nombreLocal, rangoLabel, fuente, m
                     <th className="pb-2 font-medium text-right">Prog. salida</th>
                     <th className="pb-2 font-medium text-right">Salida real</th>
                     <th className="pb-2 font-medium text-right">Min extra</th>
-                    <th className="pb-2 font-medium text-right">Horas</th>
+                    <th className="pb-2 font-medium text-right" title="Lo que marcó: de la entrada a la salida">Horas reales</th>
+                    <th className="pb-2 font-medium text-right" title="Lo que se paga ese día: las horas dentro de su horario + los minutos extra aprobados">Horas aprobadas</th>
                     <th className="pb-2 font-medium text-right">Desc. Bs</th>
                     <th className="pb-2 font-medium pl-3">Comentario</th>
                   </tr>
                 </thead>
                 <tbody>
                   {cellsFiltradas.length === 0 && (
-                    <tr><td colSpan={11} className="py-3 text-ink-400">Sin días en esta categoría.</td></tr>
+                    <tr><td colSpan={12} className="py-3 text-ink-400">Sin días en esta categoría.</td></tr>
                   )}
                   {cellsFiltradas.map(c => {
                     const row = celdaToRow(f.empleado, c, nombreLocal)
@@ -964,10 +954,14 @@ function FilaEmpleado({ f, abierto, onToggle, nombreLocal, rangoLabel, fuente, m
                         <td className="py-1.5 text-right whitespace-nowrap">
                           <CeldaExtra c={c} aprobarExtra={aprobarExtra} denegarExtra={denegarExtra} revertirExtra={revertirExtra} />
                         </td>
-                        <td className="py-1.5 text-right font-mono" title={c.anomalia ? 'Día anómalo: se muestran las horas PAGABLES (programadas), no las fichadas' : undefined}>
-                          {c.anomalia
-                            ? (c.horasPagables > 0 ? `${c.horasPagables.toFixed(2)}*` : '—')
-                            : (row['Horas trabajadas'] || '—')}
+                        <td className="py-1.5 text-right font-mono text-ink-300" title="Lo que marcó: de la entrada a la salida">
+                          {c.registroIncompleto ? '—' : (row['Horas trabajadas'] || '—')}
+                        </td>
+                        <td className="py-1.5 text-right font-mono font-semibold text-ink-50" data-testid="horas-aprobadas"
+                          title={c.anomalia
+                            ? 'Día con datos raros: las horas del día que paga el sistema (programadas o fichadas) + los minutos aprobados a mano'
+                            : 'Lo que se paga: las horas dentro de su horario + los minutos extra aprobados'}>
+                          {c.fichaje && c.horasAprobadas != null ? `${c.horasAprobadas.toFixed(2)}${c.anomalia ? '*' : ''}` : '—'}
                         </td>
                         <td className="py-1.5 text-right whitespace-nowrap" title={multaDelDia(c) + noRegistroDelDia(c) + faltaDelDia(c) > 0 ? [
                           multaDelDia(c) ? `Retraso de ${c.mins} min: −Bs ${multaDelDia(c)}` : null,
@@ -980,7 +974,11 @@ function FilaEmpleado({ f, abierto, onToggle, nombreLocal, rangoLabel, fuente, m
                         </td>
                         <td className={`py-1.5 pl-3 ${enRojo || c.sinHorario ? 'text-bad' : 'text-ink-400'}`}>
                           {[
-                            c.revisarTemprano ? `Llegó ${c.minAntes} min antes de su horario (no se pagan — revisar).` : null,
+                            c.revisarTemprano
+                              ? (c.minExtraComputado > (c.extraAprobable || 0)
+                                ? `Llegó ${c.minAntes} min antes de su horario: aprobaste pagar ${c.minExtraComputado - (c.extraAprobable || 0)} de esos.`
+                                : `Llegó ${c.minAntes} min antes de su horario: no se pagan, salvo que los apruebes en Min extra.`)
+                              : null,
                             comentario,
                             !comentario && c.condonada ? 'Tardanza condonada — no se cobra multa.' : null,
                             c.falto && c.faltaCondonada ? 'Falta justificada — no se descuenta.' : null,

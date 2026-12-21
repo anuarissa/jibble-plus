@@ -16,6 +16,7 @@ export function CeldaDetalleModal({ celda, empleado, cfg, onClose }) {
   const {
     dayStr, fichaje, falto, programadoStart, programadoEnd,
     mins, salidaState, minSalidaDiff, horas, motivoColor, registroIncompleto,
+    horasAprobadas, minExtraComputado,
   } = celda
 
   const condonacionExistente = fichaje && cfg.condonaciones?.[fichaje.id]
@@ -99,9 +100,17 @@ export function CeldaDetalleModal({ celda, empleado, cfg, onClose }) {
                 }
               />
               <div className="pt-2 border-t border-white/5 flex items-center justify-between text-sm">
-                <span className="text-ink-300 flex items-center gap-1.5"><Clock size={12} /> Horas trabajadas</span>
+                <span className="text-ink-300 flex items-center gap-1.5"><Clock size={12} /> Horas trabajadas (marcadas)</span>
                 <span className="font-display font-semibold text-ink-50">{horas != null ? formatHoras(horas) : '—'}</span>
               </div>
+              {horasAprobadas != null && (
+                <div className="flex items-center justify-between text-sm" data-testid="horas-aprobadas-modal">
+                  <span className="text-ink-300" title="Lo que se paga ese día: las horas dentro de su horario + los minutos extra aprobados en Sueldos">
+                    Horas aprobadas{minExtraComputado > 0 ? ` (incluye ${minExtraComputado} min extra)` : ''}
+                  </span>
+                  <span className="font-display font-semibold text-ink-50">{formatHoras(horasAprobadas)}</span>
+                </div>
+              )}
               {mins > 0 && (
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-ink-300">Multa por tardanza</span>
