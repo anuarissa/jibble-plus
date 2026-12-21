@@ -22,14 +22,34 @@ export const decodificar = buf => {
 }
 export const codificar = str => Buffer.concat([Buffer.from([0]), Buffer.from(str, 'utf16le')])
 
-export const edgeVivo = () => spawnSync('tasklist', ['/FI', 'IMAGENAME eq msedge.exe'], { encoding: 'utf8' }).stdout.includes('msedge.exe')
+// Solo el Edge del perfil de Anuar. Los Edge headless con perfil temporal son de OTRAS
+// herramientas o sesiones (PDF de los estados de resultados, capturas): no se tocan.
+// Antes se mataban todos los msedge.exe (20-dic-2026: cortó los PDF de otra sesión y,
+// mientras esa sesión seguía abriendo headless, el script nunca veía "Edge cerrado").
+// Devuelve los procesos cuyo navegador raíz NO es headless y esas raíces.
+function edgeDelPerfil() {
+  const ps = [
+    `$p = @(Get-CimInstance Win32_Process -Filter "Name='msedge.exe'")`,
+    `$by = @{}; foreach ($x in $p) { $by[[int]$x.ProcessId] = $x }`,
+    `foreach ($x in $p) { $c = $x; $g = 0`,
+    `  while ($by.ContainsKey([int]$c.ParentProcessId) -and $g -lt 15) { $c = $by[[int]$c.ParentProcessId]; $g++ }`,
+    `  if ([string]$c.CommandLine -notmatch '--headless') { "$($x.ProcessId) $($c.ProcessId)" } }`,
+  ].join('\n')
+  const r = spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', ps], { encoding: 'utf8' })
+  const filas = (r.stdout || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => l.split(/\s+/).map(Number))
+  return { pids: filas.map(f => f[0]), raices: [...new Set(filas.map(f => f[1]))] }
+}
 
-// Cierra Edge (autorizado por Anuar 13-ago-2026). Startup boost lo revive →
-// matar el árbol en loop. Lanza error si no se deja cerrar.
+export const edgeVivo = () => edgeDelPerfil().pids.length > 0
+
+// Cierra el Edge de Anuar (autorizado por Anuar 13-ago-2026). Startup boost lo revive →
+// matar su árbol en loop. Lanza error si no se deja cerrar.
 export async function cerrarEdge() {
   if (edgeVivo()) console.log('  Cerrando Edge (autorizado — las pestañas se restauran al reabrir)…')
-  for (let intento = 0; intento < 6 && edgeVivo(); intento++) {
-    spawnSync('taskkill', ['/F', '/T', '/IM', 'msedge.exe'], { encoding: 'utf8' })
+  for (let intento = 0; intento < 6; intento++) {
+    const { raices } = edgeDelPerfil()
+    if (!raices.length) break
+    for (const pid of raices) spawnSync('taskkill', ['/F', '/T', '/PID', String(pid)], { encoding: 'utf8' })
     await new Promise(r => setTimeout(r, 1500))
   }
   if (edgeVivo()) throw new Error('Edge sigue corriendo. Ciérralo a mano y vuelve a correr.')
