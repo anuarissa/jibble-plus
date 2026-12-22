@@ -253,6 +253,10 @@ export const ALIAS_TURNOS_FIJOS = {
     kathy: '9cdf9958-308c-46fd-8ece-b62261bc1ada',
     antonio: 'c94a458b-7dd6-4df4-8a0b-77482ea891d5',
     ezequiel: '8185006e-bc02-427d-a320-2ce3d721fa87',
+    // 22-dic-2026: NICOL vuelve como Mesera AM desde el sábado 26 (en lugar de Elisa). El nombre exacto ya la encuentra,
+    // pero «NICOL» está a 2 letras de «Nicolas» (Nicolas Bernardo y el Nicolas del aparato viejo): el alias fija su ficha
+    // del kiosco, por si algún día no está en la lista (como pasó con la baja del 6-dic).
+    nicol: '3edad202-a702-4ad0-893e-f4a81fa34c50',
   },
   // TUESDAY: local solo-biométrico. El gerente escribe los nombres a su manera (y
   // hasta mete dos personas en una fila), así que estos alias son los que evitan
@@ -389,11 +393,15 @@ export const FECHAS_BAJA = {
   '7f291d7b-08a0-45b9-86bd-bbf6758acfc3': '2026-12-06', // ITAI
   '0b72580f-5905-4a1b-8a56-ce355ab5ef2c': '2026-12-06', // WENDY
   'beca728d-ba8e-44f0-9b12-e9ff290f4248': '2026-12-06', // YEICO
-  '3edad202-a702-4ad0-893e-f4a81fa34c50': '2026-12-06', // NICOL
+  // NICOL tuvo baja el 6-dic y vuelve el 22-dic-2026 (Anuar): Mesera AM desde el sábado 26, en lugar de Elisa, con el
+  // mismo PIN. Ya no lleva baja: del 7 al 20-dic no está en el cuaderno y su horario de Jibble es el genérico, así que
+  // esos días no se evalúan (ni faltas); del 21 al 25 figura LIBRE en el cuaderno.
   'f12c1b88-c36c-45b6-8d6c-81a3652a66e2': '2026-12-06', // ANDRÉS
   'bd875236-acb3-4f8f-8f68-8821accb115d': '2026-12-06', // ALEJANDRO MARKETING
   // ANTONIO en la América (aparato id 4): desde el lunes 7-dic-2026 trabaja en SOS (Anuar, 5-dic).
   'bio:3ab9e1ac-b61b-462e-9322-b5575e710fac:4': '2026-12-06',
+  // ELISA (SOS POLLO, Mesera AM): su último día es el viernes 25-dic-2026; desde el sábado 26 está Nicol (Anuar, 22-dic).
+  '4bfe9cdc-716e-4426-976e-8644c18fa3d0': '2026-12-25', // ELISA
 }
 
 // Ingresos: primer día trabajado. Los días ANTERIORES no cuentan (ni como falta
