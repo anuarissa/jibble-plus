@@ -380,10 +380,10 @@ export const FECHAS_BAJA = {
   // caerían Bs 110 de falta por cada día posterior a su salida.
   '46d4b11d-3837-45ed-9d1c-5cd3070b3fd5': '2026-09-20', // Alondra Sbarro — dejó la América y se fue al Huper
   'bio:c861e236-e39c-4fd1-9491-eee531249db6:51': '2026-09-21', // ANGEL en Huper — se fue a la América
-  // HENRY (SOS POLLO, eventual) no marcó nunca en el kiosco (0 marcas desde el 22-oct).
-  // Anuar lo saca el 3-dic-2026: sale del kiosco y no entra a la planilla desde diciembre.
-  // Su ficha de Jibble se conserva (octubre y noviembre quedan como estaban).
-  '66f3f810-4e1a-444f-981b-53be5311e78c': '2026-11-30',
+  // HENRY (SOS POLLO, eventual) no marcó nunca en el kiosco (0 marcas desde el 22-oct). Anuar lo sacó el 3-dic-2026
+  // (baja al 30-nov) y lo vuelve a poner el 22-dic-2026: entra a la cocina con cambio a las 16:00 (del 21-dic al 3-ene,
+  // en el cuaderno de diciembre) y marca él en el kiosco. Ya no lleva baja: del 1 al 20-dic no tenía horario ni en el
+  // cuaderno ni en Jibble (genérico), así que esos días no se evalúan (ni faltas). Octubre y noviembre, como estaban.
   // SOS POLLO: desde el lunes 7-dic-2026 rige el horario sin gerente con 8 personas (Anuar, 5-dic). Se van seis; su
   // último día es el domingo 6. Se sacan del kiosco el lunes; sus fichas de Jibble se conservan.
   '7f291d7b-08a0-45b9-86bd-bbf6758acfc3': '2026-12-06', // ITAI
