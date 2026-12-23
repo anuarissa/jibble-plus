@@ -135,6 +135,9 @@ export const EMPLOYEE_OVERRIDES = {
   '9cdf9958-308c-46fd-8ece-b62261bc1ada': { nombre: 'Kathy', groupId: GROUP_IDS.SOS_POLLO },              // PIN 2655 (alta 5-dic-2026, mesera PM)
   'c94a458b-7dd6-4df4-8a0b-77482ea891d5': { nombre: 'Antonio', groupId: GROUP_IDS.SOS_POLLO },            // PIN 5787 (alta 5-dic-2026, cocina PM 1)
   '8185006e-bc02-427d-a320-2ce3d721fa87': { nombre: 'Ezequiel', groupId: GROUP_IDS.SOS_POLLO },           // PIN 9719 (alta 5-dic-2026, cocina AM 2)
+  // ROMINA: ficha creada el 23-dic-2026 (nuevo-sos.mjs, ajustes de Carla). Mesero PM desde el viernes 25, en lugar de
+  // Kathy (Anuar). Su PIN está en la hoja de PIN y en los mensajes de ACCESOS SISTEMA, no acá.
+  '79cb77cb-85e1-465b-b5b5-e46d47d3fa13': { nombre: 'Romina', groupId: GROUP_IDS.SOS_POLLO },
 }
 
 // Default schedule (para empleados full-time sin override).
@@ -257,6 +260,10 @@ export const ALIAS_TURNOS_FIJOS = {
     // pero «NICOL» está a 2 letras de «Nicolas» (Nicolas Bernardo y el Nicolas del aparato viejo): el alias fija su ficha
     // del kiosco, por si algún día no está en la lista (como pasó con la baja del 6-dic).
     nicol: '3edad202-a702-4ad0-893e-f4a81fa34c50',
+    // 23-dic-2026: ROMINA (Mesero PM desde el viernes 25, en lugar de Kathy). En el aparato viejo de SOS hubo otra ROMINA
+    // (huella 73, julio y agosto, empleada solo biométrica): si las 2 están en la lista, sin alias «ROMINA» del cuaderno
+    // queda ambigua y Romina se queda sin horario (probado el 23-dic con el lector de la app).
+    romina: '79cb77cb-85e1-465b-b5b5-e46d47d3fa13',
   },
   // TUESDAY: local solo-biométrico. El gerente escribe los nombres a su manera (y
   // hasta mete dos personas en una fila), así que estos alias son los que evitan
@@ -402,6 +409,9 @@ export const FECHAS_BAJA = {
   'bio:3ab9e1ac-b61b-462e-9322-b5575e710fac:4': '2026-12-06',
   // ELISA (SOS POLLO, Mesera AM): su último día es el viernes 25-dic-2026; desde el sábado 26 está Nicol (Anuar, 22-dic).
   '4bfe9cdc-716e-4426-976e-8644c18fa3d0': '2026-12-25', // ELISA
+  // KATHY (SOS POLLO, Mesero PM): se retiró; su último día fue el miércoles 16-dic-2026 (Anuar, 23-dic). Después no marcó
+  // más: sin esta fecha, la app le contaba falta cada día de su horario. Desde el viernes 25 está Romina.
+  '9cdf9958-308c-46fd-8ece-b62261bc1ada': '2026-12-16', // KATHY
 }
 
 // Ingresos: primer día trabajado. Los días ANTERIORES no cuentan (ni como falta
@@ -453,6 +463,8 @@ export const FECHAS_ALTA = {
   '9cdf9958-308c-46fd-8ece-b62261bc1ada': '2026-12-05', // KATHY
   'c94a458b-7dd6-4df4-8a0b-77482ea891d5': '2026-12-05', // ANTONIO
   '8185006e-bc02-427d-a320-2ce3d721fa87': '2026-12-05', // EZEQUIEL
+  // ROMINA (SOS POLLO): empieza el viernes 25-dic-2026 en el horario de Kathy (el jueves 24 es el libre del Mesero PM).
+  '79cb77cb-85e1-465b-b5b5-e46d47d3fa13': '2026-12-25', // ROMINA
 }
 
 export const fechaBaja = personId => FECHAS_BAJA[personId] || null
